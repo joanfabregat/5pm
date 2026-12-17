@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>com.5pm.desktop.widget</string>
+    <key>CFBundleIdentifier</key><string>com.joanfabregat.5pm.widget</string>
     <key>CFBundleName</key><string>FivePMWidget</string>
     <key>CFBundleDisplayName</key><string>5pm</string>
     <key>CFBundleExecutable</key><string>FivePMWidget</string>

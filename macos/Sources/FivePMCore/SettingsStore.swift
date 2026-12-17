@@ -33,7 +33,7 @@ public enum MenuBarTime: String, CaseIterable, Sendable {
 /// Settings shared by the app and its widget through the app group.
 @MainActor
 public final class SettingsStore: ObservableObject {
-    nonisolated public static let appGroup = "9Z34JKBNG5.com.5pm.desktop"
+    nonisolated public static let appGroup = "9Z34JKBNG5.com.joanfabregat.5pm"
 
     @Published public var target: TargetTime {
         didSet {
