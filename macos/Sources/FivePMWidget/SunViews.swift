@@ -84,52 +84,74 @@ private struct SleepyFace: Shape {
     }
 }
 
-/// The sun on its arc from the start of the day to the target.
+/// The time left, with the sun on its way from the start of the day to the target.
 struct SunPathView: View {
     let entry: CountdownEntry
     private let theme = Theme()
 
     var body: some View {
-        HStack(spacing: 16) {
-            TimeLeft(entry: entry, size: 52, subtitleSize: 16)
-            VStack(spacing: 6) {
-                GeometryReader { geometry in
-                    let size = geometry.size
-                    let radius = min(size.width / 2 - 12, size.height - 12)
-                    let center = CGPoint(x: size.width / 2, y: size.height)
-                    let progress = entry.dayProgress
-                    arc(to: 1, center: center, radius: radius)
-                        .stroke(theme.faint, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 8]))
-                    Rectangle().fill(theme.faint).frame(height: 2).position(x: center.x, y: center.y)
-                    if let progress {
-                        arc(to: progress, center: center, radius: radius)
-                            .stroke(theme.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round))
-                            .widgetAccentable()
-                        Circle().fill(theme.orange).widgetAccentable().frame(width: 22, height: 22)
-                            .position(
-                                x: center.x - radius * cos(progress * .pi), y: center.y - radius * sin(progress * .pi))
+        GeometryReader { geometry in
+            if geometry.size.width > geometry.size.height * 1.5 {
+                HStack(spacing: 16) {
+                    TimeLeft(entry: entry, size: 52, subtitleSize: 16)
+                    VStack(spacing: 6) {
+                        SunArc(entry: entry, sun: 22)
+                        HStack {
+                            Text(entry.dayStart.label)
+                            Spacer()
+                            Text(entry.target.label)
+                        }
+                        .font(SpaceGrotesk.font(size: 12, weight: 400))
+                        .foregroundStyle(theme.secondary)
                     }
+                    .frame(height: 96)
                 }
-                .mask { Rectangle().padding(.top, -20).padding(.horizontal, -20) }  // Nothing below the horizon.
-                HStack {
-                    Text(entry.dayStart.label)
-                    Spacer()
-                    Text(entry.target.label)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: 0) {
+                    TimeLeft(entry: entry, size: 42, subtitleSize: 13)
+                    Spacer(minLength: 8)
+                    SunArc(entry: entry, sun: 18, flatness: 0.62).frame(height: 50)
                 }
-                .font(SpaceGrotesk.font(size: 12, weight: 400))
-                .foregroundStyle(theme.secondary)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
-            .frame(height: 96)
         }
         .padding(18)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The sun's arc over the horizon: half a circle, or lower with a `flatness` under 1.
+private struct SunArc: View {
+    let entry: CountdownEntry
+    let sun: CGFloat
+    var flatness: CGFloat = 1
+    private let theme = Theme()
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let margin = sun / 2 + 1
+            let radius = min(size.width / 2 - margin, (size.height - margin) / flatness)
+            let place = CGAffineTransform(translationX: size.width / 2, y: size.height)
+                .scaledBy(x: radius, y: radius * flatness)
+            arc(to: 1, place).stroke(theme.faint, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 8]))
+            Rectangle().fill(theme.faint).frame(height: 2).position(x: size.width / 2, y: size.height)
+            if let progress = entry.dayProgress {
+                arc(to: progress, place)
+                    .stroke(theme.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    .widgetAccentable()
+                Circle().fill(theme.orange).widgetAccentable().frame(width: sun, height: sun)
+                    .position(CGPoint(x: -cos(progress * .pi), y: -sin(progress * .pi)).applying(place))
+            }
+        }
+        .mask { Rectangle().padding(.top, -20).padding(.horizontal, -20) }  // Nothing below the horizon.
     }
 
-    private func arc(to progress: Double, center: CGPoint, radius: CGFloat) -> Path {
+    private func arc(to progress: Double, _ place: CGAffineTransform) -> Path {
         Path { path in
             path.addArc(
-                center: center, radius: radius,
-                startAngle: .degrees(180), endAngle: .degrees(180 + 180 * progress), clockwise: false)
+                center: .zero, radius: 1, startAngle: .degrees(180), endAngle: .degrees(180 + 180 * progress),
+                clockwise: false, transform: place)
         }
     }
 }

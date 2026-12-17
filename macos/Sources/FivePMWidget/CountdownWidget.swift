@@ -84,7 +84,7 @@ struct SunPathWidget: Widget {
     var body: some WidgetConfiguration {
         configuration(
             kind: "SunPathWidget", name: "Sun Path", description: "Where you are between start and finish.",
-            families: [.systemMedium]
+            families: [.systemSmall, .systemMedium]
         ) { SunPathView(entry: $0) } background: { _ in PlainBackground() }
     }
 }
