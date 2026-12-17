@@ -10,7 +10,7 @@ enum Palette {
     static let blue = color(0x2B7FFF, 0x2B7FFF)
 
     /// Between the glass and the text, so that it stays legible over any background.
-    static let glassScrim = color(0xE4E4E7, 0x18181B).opacity(0.6)
+    static let glassScrim = color(0xE4E4E7, 0x18181B)
 
     private static func color(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in

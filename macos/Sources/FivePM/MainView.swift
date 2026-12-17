@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The window's content: the countdown, under the update banner.
 struct MainView: View {
-    let settings: SettingsStore
+    @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: Updater
     let openSettings: () -> Void
 
@@ -13,7 +13,7 @@ struct MainView: View {
             WindowDragArea().frame(height: 40)
             if let version = updater.availableVersion { updateBanner(version) }
         }
-        .background { if #available(macOS 26, *) { Palette.glassScrim } }
+        .background { if #available(macOS 26, *) { Palette.glassScrim.opacity(settings.scrimOpacity) } }
     }
 
     private func updateBanner(_ version: String) -> some View {
@@ -46,9 +46,20 @@ struct MainView: View {
     }
 }
 
+private extension SettingsStore {
+    /// A window kept on top covers other work, so it lets more of it through.
+    var scrimOpacity: Double { (1 - transparency) * (alwaysOnTop ? 0.5 : 1) }
+}
+
 struct CountdownView: View {
     @ObservedObject var settings: SettingsStore
     let openSettings: () -> Void
+
+    /// Grey fades out over the backgrounds that clearer glass lets through.
+    private var secondaryColor: Color {
+        if #available(macOS 26, *), settings.scrimOpacity < 0.5 { return Palette.primary }
+        return Palette.secondary
+    }
 
     /// Just after the start of every minute. The reference date is on a minute boundary.
     private let everyMinute = PeriodicTimelineSchedule(from: Date(timeIntervalSinceReferenceDate: 0.1), by: 60)
@@ -68,7 +79,7 @@ struct CountdownView: View {
                 }
                 Text("until \(settings.target.label)")
                     .font(SpaceGrotesk.font(size: subtitle, weight: 400))
-                    .foregroundStyle(Palette.secondary)
+                    .foregroundStyle(secondaryColor)
                     .frame(height: subtitle * 1.5)
             }
             .fixedSize()
@@ -77,7 +88,7 @@ struct CountdownView: View {
         .overlay(alignment: .bottomTrailing) {
             HoverButton(action: openSettings) { hovering in
                 Image(nsImage: .gear)
-                    .foregroundStyle(hovering ? Palette.secondaryHover : Palette.secondary)
+                    .foregroundStyle(hovering ? Palette.secondaryHover : secondaryColor)
                     .padding(8)
                     .background(hovering ? Palette.hoverFill : .clear, in: .rect(cornerRadius: 8))
             }

@@ -30,6 +30,9 @@ struct SettingsView: View {
                 }
             }
             Section {
+                if #available(macOS 26, *) {
+                    Slider(value: $settings.transparency, in: 0...1) { Text("Transparency") }
+                }
                 Toggle("Always on top", isOn: $settings.alwaysOnTop)
                 Toggle("Show in menu bar", isOn: $settings.showInMenuBar)
                 Toggle(isOn: $settings.hideFromDock) {

@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainWindow = window
         settings.$alwaysOnTop
             .sink { [weak self] onTop in
-                window.level = onTop ? .floating : .normal
+                window.staysOnTop = onTop
                 self?.settingsWindow.level = window.level  // Otherwise it could open behind the main window.
             }
             .store(in: &subscriptions)

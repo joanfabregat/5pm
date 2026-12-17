@@ -7,6 +7,16 @@ final class MainWindow: NSWindow {
     nonisolated static let frameKey = "windowFrame"
     private let defaults: UserDefaults
 
+    /// Floats above other windows, with the clear variant of Liquid Glass.
+    var staysOnTop = false {
+        didSet {
+            level = staysOnTop ? .floating : .normal
+            if #available(macOS 26, *), let glass = contentView as? NSGlassEffectView {
+                glass.style = staysOnTop ? .clear : .regular
+            }
+        }
+    }
+
     init(defaults: UserDefaults, rootView: some View) {
         self.defaults = defaults
         super.init(

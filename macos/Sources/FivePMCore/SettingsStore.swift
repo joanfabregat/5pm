@@ -23,6 +23,11 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(hideFromDock, forKey: "hideFromDock") }
     }
 
+    /// How much of the glass shows through the window, from 0 to 1.
+    @Published public var transparency: Double {
+        didSet { defaults.set(transparency, forKey: "transparency") }
+    }
+
     public let defaults: UserDefaults
     private var localeChanges: AnyCancellable?
 
@@ -32,6 +37,7 @@ public final class SettingsStore: ObservableObject {
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
         hideFromDock = defaults.bool(forKey: "hideFromDock")
+        transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         // The target's label depends on the Mac's 24-hour time setting.
         localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
             .receive(on: DispatchQueue.main)
