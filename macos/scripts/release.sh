@@ -50,6 +50,8 @@ scripts/dmg.sh "$APP" "$DMG"
 codesign --sign "$SIGN_IDENTITY" --timestamp "$DMG"
 notarize "$DMG" "$DMG"
 
+(cd "$OUT" && shasum -a 256 "$(basename "$DMG")" >"$(basename "$DMG").sha256")
+
 mkdir "$WORK/appcast"
 cp "$DMG" "$WORK/appcast/"
 .build/arm64/artifacts/sparkle/Sparkle/bin/generate_appcast --ed-key-file - --download-url-prefix "$URL/" \

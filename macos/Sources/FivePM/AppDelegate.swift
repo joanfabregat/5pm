@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainWindow: MainWindow?
     private lazy var notifier = Notifier(settings: settings)
     private lazy var settingsWindow = SettingsWindow(settings: settings, updater: updater, notifier: notifier)
+    private lazy var aboutWindow = AboutWindow()
     private var menuBar: MenuBarController?
     private var subscriptions: Set<AnyCancellable> = []
 
@@ -33,7 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 window.staysOnTop = onTop
                 // Above the main window, and in menu bar mode above everything: without a Dock icon there is no
                 // way back to a window that ends up behind others.
-                self?.settingsWindow.level = onTop || mode == .menuBar ? .floating : .normal
+                for window in [self?.settingsWindow, self?.aboutWindow] {
+                    window?.level = onTop || mode == .menuBar ? .floating : .normal
+                }
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
@@ -50,7 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar = MenuBarController(
             settings: settings, updater: updater,
             openWindow: { [weak self] in self?.showMainWindow(nil) },
-            openSettings: { [weak self] in self?.showSettings(nil) })
+            openSettings: { [weak self] in self?.showSettings(nil) },
+            openAbout: { [weak self] in self?.showAbout(nil) })
         settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)
         if settings.mode == .window { showMainWindow(nil) }
         trackLaunch()
@@ -84,6 +88,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func showSettings(_ sender: Any?) {
         if !settingsWindow.isVisible { settingsWindow.center() }
         bringForward(settingsWindow)
+    }
+
+    @objc func showAbout(_ sender: Any?) {
+        if !aboutWindow.isVisible { aboutWindow.center() }
+        bringForward(aboutWindow)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { notifier.retryIfBlocked() }

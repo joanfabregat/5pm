@@ -9,6 +9,7 @@ final class MenuBarController: NSObject {
     private let updater: Updater
     private let openWindow: () -> Void
     private let openSettings: () -> Void
+    private let openAbout: () -> Void
     private lazy var updateItem = item("", #selector(installUpdate))
     private let updateSeparator = NSMenuItem.separator()
     private let targetItem = NSMenuItem()
@@ -24,12 +25,13 @@ final class MenuBarController: NSObject {
 
     init(
         settings: SettingsStore, updater: Updater, openWindow: @escaping () -> Void,
-        openSettings: @escaping () -> Void
+        openSettings: @escaping () -> Void, openAbout: @escaping () -> Void
     ) {
         self.settings = settings
         self.updater = updater
         self.openWindow = openWindow
         self.openSettings = openSettings
+        self.openAbout = openAbout
         super.init()
         update()
         // This fires before the values change, so wait until they have.
@@ -116,6 +118,7 @@ final class MenuBarController: NSObject {
         menu.addItem(item("Settings…", #selector(showSettings)))
         menu.addItem(.separator())
         menu.addItem(hideItem)
+        menu.addItem(item("About 5pm", #selector(showAbout)))
         menu.addItem(withTitle: "Quit 5pm", action: #selector(NSApplication.terminate), keyEquivalent: "").target = NSApp
         return menu
     }
@@ -129,6 +132,7 @@ final class MenuBarController: NSObject {
     @objc private func installUpdate() { updater.installUpdate() }
     @objc private func open() { openWindow() }
     @objc private func showSettings() { openSettings() }
+    @objc private func showAbout() { openAbout() }
 
     @objc private func hideFromMenuBar() { settings.showInMenuBar = false }
 }

@@ -178,15 +178,20 @@ private struct NotificationSettings: View {
                     Text("Never").tag(0)
                     ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) minutes") }
                 }
-                if notifier.isBlocked {
+                if notifier.permission != .allowed, !settings.reminders.isEmpty {
                     LabeledContent {
                         Button("Open System Settings") {
                             NSWorkspace.shared.open(
                                 URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
                         }
                     } label: {
-                        Text("Not allowed")
-                        Text("Turn on notifications for 5pm")
+                        if notifier.permission == .denied {
+                            Text("Not allowed")
+                            Text("Turn on notifications for 5pm")
+                        } else {
+                            Text("Waiting for your permission")
+                            Text("Click Allow when macOS asks")
+                        }
                     }
                 }
             } footer: {

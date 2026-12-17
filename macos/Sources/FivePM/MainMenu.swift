@@ -10,7 +10,7 @@ func makeMainMenu() -> NSMenu {
     let main = NSMenu()
     let menus: [(String, [NSMenuItem])] = [
         ("5pm", [
-            item("About 5pm", #selector(AppDelegate.showAboutPanel)),
+            item("About 5pm", #selector(AppDelegate.showAbout)),
             .separator(),
             item("Settings…", #selector(AppDelegate.showSettings), ","),
             .separator(),
@@ -58,20 +58,4 @@ private func item(
     let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
     item.keyEquivalentModifierMask = modifiers
     return item
-}
-
-extension AppDelegate {
-    @objc func showAboutPanel(_ sender: Any?) {
-        let centered = NSMutableParagraphStyle()
-        centered.alignment = .center
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(
-                string: "A minimalist countdown timer",
-                attributes: [
-                    .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
-                    .foregroundColor: NSColor.labelColor, .paragraphStyle: centered,
-                ]),
-            .init(rawValue: "Copyright"): "© Joan Fabrégat\njoan@fabreg.at • joanfabregat.com",
-        ])
-    }
 }

@@ -5,11 +5,12 @@ import UserNotifications
 /// Keeps the scheduled notifications in line with the settings. macOS delivers them, even when the app is closed.
 @MainActor
 final class Notifier: NSObject, ObservableObject {
-    /// Whether the user turned the app's notifications off in System Settings.
-    @Published private(set) var isBlocked = false
+    enum Permission { case allowed, undecided, denied }
+
+    @Published private(set) var permission = Permission.allowed
     private let settings: SettingsStore
     private var settingsChanges: AnyCancellable?
-    private var scheduling: Task<Void, Never>?
+    private var isAsking = false
 
     init(settings: SettingsStore) { self.settings = settings }
 
@@ -20,25 +21,31 @@ final class Notifier: NSObject, ObservableObject {
             .prepend(())
             .map { [settings] in settings.reminders }
             .removeDuplicates()
-            .sink { [weak self] in self?.schedule($0) }
+            .sink { [weak self] _ in Task { await self?.update() } }
     }
 
-    /// Tries again after the user may have allowed notifications in System Settings.
+    /// Looks again after the user may have allowed notifications in System Settings.
     func retryIfBlocked() {
-        if isBlocked { schedule(settings.reminders) }
+        if permission != .allowed { Task { await update() } }
     }
 
-    private func schedule(_ reminders: [Reminder]) {
-        scheduling?.cancel()
-        scheduling = Task {
-            // Only asks the first time, so never before the user turns a notification on.
-            let allowed = reminders.isEmpty ? true
-                : (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))
-                    ?? false
-            guard !Task.isCancelled else { return }
-            isBlocked = !allowed
-            replaceScheduled(with: reminders)
+    private func update() async {
+        await schedule()
+        // macOS refuses a second request while the first one waits for an answer.
+        guard permission == .undecided, !settings.reminders.isEmpty, !isAsking else { return }
+        isAsking = true
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        isAsking = false
+        await schedule()
+    }
+
+    private func schedule() async {
+        permission = switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .notDetermined: .undecided
+        case .denied: .denied
+        default: .allowed
         }
+        replaceScheduled(with: permission == .allowed ? settings.reminders : [])
     }
 
     private func replaceScheduled(with reminders: [Reminder]) {

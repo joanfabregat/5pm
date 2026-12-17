@@ -49,12 +49,22 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
         self.showsResult = showsResult
         status = .checking
         Task {
-            if Bundle.main.shortVersion.contains("-") { betaFeed = await ReleaseFeed.newest() ?? betaFeed }
+            await findBetaFeed()
             updater.checkForUpdateInformation()
         }
     }
 
-    func installUpdate() { controller?.updater.checkForUpdates() }
+    /// Looks for the feed again: a newer beta may be out since the last check.
+    func installUpdate() {
+        Task {
+            await findBetaFeed()
+            controller?.updater.checkForUpdates()
+        }
+    }
+
+    private func findBetaFeed() async {
+        if Bundle.main.shortVersion.contains("-") { betaFeed = await ReleaseFeed.newest() ?? betaFeed }
+    }
 
     /// The feed in Info.plist is that of the latest full release. Betas also look at the betas.
     func feedURLString(for updater: SPUUpdater) -> String? { betaFeed }
