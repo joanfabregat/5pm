@@ -63,6 +63,10 @@ It is deployed to Cloudflare Pages when a version tag is pushed.
 
 Push a version tag, such as `v2.0.0`. GitHub Actions builds, signs and notarizes the Mac app, then publishes the release. A tag such as `v2.0.0-beta.1` makes a pre-release, which installed copies are not offered.
 
+## Feedback
+
+[Open an issue](https://github.com/joanfabregat/5pm/issues/new/choose) to report a bug or suggest a feature. Pull requests from outside are not accepted.
+
 ## License
 
 [MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License.

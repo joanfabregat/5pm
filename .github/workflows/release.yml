@@ -22,7 +22,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0 # The build number is the number of commits.
 
@@ -64,13 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" macos/build/release/* --clobber
-          else
-            flags=()
-            [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
-            gh release create "$GITHUB_REF_NAME" macos/build/release/* --verify-tag --generate-notes ${flags[@]+"${flags[@]}"}
-          fi
+          flags=()
+          [[ "$GITHUB_REF_NAME" != *-* ]] || flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" macos/build/release/* --verify-tag --generate-notes ${flags[@]+"${flags[@]}"}
 
       - name: Remove the certificate
         if: always()
