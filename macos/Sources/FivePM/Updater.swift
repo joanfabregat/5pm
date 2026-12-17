@@ -13,6 +13,8 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
 
     @Published private(set) var status = Status.idle
     @Published private(set) var availableVersion: String?
+    /// Whether Sparkle's own windows may be open.
+    @Published private(set) var isInstalling = false
     private let settings: SettingsStore
     private var controller: SPUStandardUpdaterController?
     private var showsResult = false
@@ -56,6 +58,7 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
 
     /// Looks for the feed again: a newer beta may be out since the last check.
     func installUpdate() {
+        isInstalling = true
         Task {
             await findBetaFeed()
             controller?.updater.checkForUpdates()
@@ -83,7 +86,12 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
-        guard updateCheck == .updateInformation else { return }
+        guard updateCheck == .updateInformation else {
+            isInstalling = false
+            return
+        }
+        // Sparkle ignores a request to install while it is still checking.
+        if isInstalling { Task { controller?.updater.checkForUpdates() } }
         let error = error as NSError?
         let isUpToDate = error?.code == Int(SUError.noUpdateError.rawValue)
         if error == nil || isUpToDate { lastCheck = .now }
@@ -128,6 +136,7 @@ final class Updater: ObservableObject {
 
     let status = Status.idle
     @Published private(set) var availableVersion: String?
+    @Published private(set) var isInstalling = false
     let isEnabled = false
 
     init(settings: SettingsStore) {}

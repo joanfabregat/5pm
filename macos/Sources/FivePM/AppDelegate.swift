@@ -29,14 +29,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.delegate = self
         mainWindow = window
-        settings.$alwaysOnTop.combineLatest(settings.$mode)
-            .sink { [weak self] onTop, mode in
+        settings.$alwaysOnTop.combineLatest(settings.$mode, updater.$isInstalling)
+            .sink { [weak self] onTop, mode, isInstalling in
                 window.staysOnTop = onTop
                 // Above the main window, and in menu bar mode above everything: without a Dock icon there is no
                 // way back to a window that ends up behind others.
                 for window in [self?.settingsWindow, self?.aboutWindow] {
                     window?.level = onTop || mode == .menuBar ? .floating : .normal
                 }
+                // Sparkle's windows do not float, so they would open behind ours.
+                if isInstalling { for window in NSApp.windows where window.level == .floating { window.level = .normal } }
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.

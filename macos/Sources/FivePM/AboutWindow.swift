@@ -27,7 +27,7 @@ struct AboutView: View {
                 .textSelection(.enabled)
             Text("A minimalist countdown to the end of your workday.").padding(.top, 8)
             Text("Made by Joan Fabrégat").padding(.top, 8)
-            Link("joanfabregat.com", destination: URL(string: "https://joanfabregat.com")!)
+            Link("5pm.joanfabregat.com", destination: URL(string: "https://5pm.joanfabregat.com")!)
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
