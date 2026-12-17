@@ -1,12 +1,9 @@
 import AppKit
-import Combine
 import FivePMCore
 import SwiftUI
 
 /// A standard settings window: it fits its content, and changes apply at once.
 final class SettingsWindow: NSWindow {
-    private var modeChanges: AnyCancellable?
-
     init(settings: SettingsStore, updater: Updater, notifier: Notifier) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
@@ -16,18 +13,10 @@ final class SettingsWindow: NSWindow {
         tabs.tabStyle = .toolbar
         tabs.tabViewItems = [
             Self.tab("General", "gearshape", GeneralSettings(settings: settings, updater: updater)),
+            Self.tab("Window", "macwindow", WindowSettings(settings: settings)),
             Self.tab("Menu Bar", "menubar.rectangle", MenuBarSettings(settings: settings)),
             Self.tab("Notifications", "bell", NotificationSettings(settings: settings, notifier: notifier)),
         ]
-        let windowTab = Self.tab("Window", "macwindow", WindowSettings(settings: settings))
-        modeChanges = settings.$mode.removeDuplicates().sink { mode in
-            // Without a window there is nothing to set up.
-            if mode == .window {
-                tabs.insertTabViewItem(windowTab, at: 1)
-            } else if tabs.tabViewItems.contains(windowTab) {
-                tabs.removeTabViewItem(windowTab)
-            }
-        }
         tabs.canPropagateSelectedChildViewControllerTitle = false
         contentViewController = tabs
         title = "5pm Settings"
@@ -115,13 +104,21 @@ private struct WindowSettings: View {
 
     var body: some View {
         Form {
-            Toggle(isOn: $settings.alwaysOnTop) {
-                Text("Keep on top")
-                Text("Stays above your other windows")
+            Section {
+                Toggle(isOn: $settings.alwaysOnTop) {
+                    Text("Keep on top")
+                    Text("Stays above your other windows")
+                }
+                if #available(macOS 26, *) {
+                    Slider(value: $settings.transparency, in: 0...1) { Text("Transparency") }
+                }
+            } footer: {
+                if settings.mode == .menuBar {
+                    Text("There is no window in menu bar only mode. Choose Window in General to use these.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            if #available(macOS 26, *) {
-                Slider(value: $settings.transparency, in: 0...1) { Text("Transparency") }
-            }
+            .disabled(settings.mode == .menuBar)
         }
     }
 }

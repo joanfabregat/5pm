@@ -28,10 +28,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.delegate = self
         mainWindow = window
-        settings.$alwaysOnTop
-            .sink { [weak self] onTop in
+        settings.$alwaysOnTop.combineLatest(settings.$mode)
+            .sink { [weak self] onTop, mode in
                 window.staysOnTop = onTop
-                self?.settingsWindow.level = window.level  // Otherwise it could open behind the main window.
+                // Above the main window, and in menu bar mode above everything: without a Dock icon there is no
+                // way back to a window that ends up behind others.
+                self?.settingsWindow.level = onTop || mode == .menuBar ? .floating : .normal
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
@@ -57,10 +59,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func apply(_ mode: AppMode) {
         NSApp.setActivationPolicy(mode == .window ? .regular : .accessory)
         if mode == .window { mainWindow?.orderFront(nil) } else { mainWindow?.close() }
-        // Changing the policy deactivates the app a moment later, which buries its windows behind others. The
-        // mode is chosen in the settings window, so bring that one back.
+        // Changing the policy deactivates the app some time later. The mode is chosen in the settings window, so
+        // keep that one active: it would otherwise ignore the next click.
         guard settingsWindow.isVisible else { return }
-        DispatchQueue.main.async { [self] in bringForward(settingsWindow) }
+        for delay in [0, 0.4] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [self] in
+                if settingsWindow.isVisible, !NSApp.isActive || !settingsWindow.isKeyWindow {
+                    bringForward(settingsWindow)
+                }
+            }
+        }
     }
 
     /// macOS may refuse to activate the app, mostly without a Dock icon, and would then leave the window behind
