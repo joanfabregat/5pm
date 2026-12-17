@@ -1,8 +1,107 @@
 import AppKit
+import Combine
 import FivePMCore
 
 /// Shows the countdown in the menu bar while `settings.showInMenuBar` is on.
 @MainActor
-final class MenuBarController {
-    init(settings: SettingsStore, openWindow: @escaping () -> Void) {}
+final class MenuBarController: NSObject {
+    private let settings: SettingsStore
+    private let openWindow: () -> Void
+    private let targetItem = NSMenuItem()
+    private lazy var menu = makeMenu()
+    private var target: TargetTime
+    private var settingsChanges: AnyCancellable?
+
+    // These only exist while the item is shown.
+    private var statusItem: NSStatusItem?
+    private var timer: DispatchSourceTimer?
+    private var clockChanges: AnyCancellable?
+
+    init(settings: SettingsStore, openWindow: @escaping () -> Void) {
+        self.settings = settings
+        self.openWindow = openWindow
+        target = settings.target
+        super.init()
+        // Use the published values: the store's own properties still hold the old ones at this point.
+        settingsChanges = settings.$showInMenuBar.combineLatest(settings.$target).sink { [weak self] show, target in
+            guard let self else { return }
+            self.target = target
+            show ? self.show() : self.hide()
+        }
+    }
+
+    private func show() {
+        if statusItem == nil {
+            let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            item.button?.font = .monospacedDigitSystemFont(
+                ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+            item.menu = menu
+            statusItem = item
+
+            clockChanges = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+                .merge(
+                    with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange),
+                    NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
+                )
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.refresh() }
+        }
+        refresh()
+    }
+
+    private func hide() {
+        timer?.cancel()
+        timer = nil
+        clockChanges = nil
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+        statusItem = nil
+    }
+
+    /// Shows the current value and schedules the next refresh for when it changes.
+    private func refresh() {
+        let now = Date()
+        let countdown = Countdown(to: target, from: now)
+        targetItem.title = "until \(target.label)"
+        statusItem?.button?.title = countdown.label
+        let hours = countdown.hours == 0 ? "" : "\(count(countdown.hours, "hour")) "
+        statusItem?.button?.setAccessibilityLabel(
+            "\(hours)\(count(countdown.minutes, "minute")) until \(target.label)")
+
+        // The countdown rounds down, so the value changes just after a whole minute is left.
+        let secondsLeft = target.next(after: now).timeIntervalSince(now)
+        let minutesLeft = countdown.hours * 60 + countdown.minutes
+        let delay = secondsLeft - TimeInterval(minutesLeft * 60) + 0.01
+
+        timer?.cancel()
+        // A strict timer is not delayed by App Nap.
+        let timer = DispatchSource.makeTimerSource(flags: .strict, queue: .main)
+        timer.schedule(wallDeadline: .now() + delay, leeway: .milliseconds(50))
+        timer.setEventHandler { [weak self] in self?.refresh() }
+        timer.resume()
+        self.timer = timer
+    }
+
+    private func count(_ value: Int, _ unit: String) -> String {
+        "\(value) \(unit)\(value == 1 ? "" : "s")"
+    }
+
+    private func makeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(targetItem)  // Disabled, since it has no action.
+        menu.addItem(withTitle: "Open 5pm", action: #selector(open), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Hide from Menu Bar", action: #selector(hideFromMenuBar), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Quit 5pm", action: #selector(NSApplication.terminate), keyEquivalent: "").target = NSApp
+        return menu
+    }
+
+    @objc private func open() { openWindow() }
+
+    @objc private func hideFromMenuBar() {
+        settings.showInMenuBar = false
+        // Without the item or a window, nothing would show that the app is running.
+        if !NSApp.windows.contains(where: { $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }) {
+            openWindow()
+        }
+    }
 }
