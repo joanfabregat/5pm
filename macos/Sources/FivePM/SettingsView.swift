@@ -76,7 +76,7 @@ private struct GeneralSettings: View {
                         }
                     } label: {
                         Text("Version \(Bundle.main.shortVersion)")
-                        if let updateStatus { Text(updateStatus) }
+                        if let status = updater.statusText { Text(status) }
                     }
                     Toggle(isOn: $settings.checksForUpdates) {
                         Text("Check for updates automatically")
@@ -94,15 +94,6 @@ private struct GeneralSettings: View {
             ForEach(TargetTime.choices, id: \.self) { Text($0.label) }
         } label: {
             label()
-        }
-    }
-
-    private var updateStatus: String? {
-        switch updater.status {
-        case .idle: updater.availableVersion.map { "Version \($0) is available" }
-        case .checking: "Checking…"
-        case .upToDate: "You’re up to date"
-        case .failed: "Could not check for updates"
         }
     }
 }

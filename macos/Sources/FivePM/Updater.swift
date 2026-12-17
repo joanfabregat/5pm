@@ -145,3 +145,14 @@ final class Updater: ObservableObject {
     func installUpdate() {}
 }
 #endif
+
+extension Updater {
+    var statusText: String? {
+        switch status {
+        case .idle: availableVersion.map { "Version \($0) is available" }
+        case .checking: "Checking…"
+        case .upToDate: "You’re up to date"
+        case .failed: "Could not check for updates"
+        }
+    }
+}

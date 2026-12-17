@@ -13,7 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var mainWindow: MainWindow?
     private lazy var notifier = Notifier(settings: settings)
     private lazy var settingsWindow = SettingsWindow(settings: settings, updater: updater, notifier: notifier)
-    private lazy var aboutWindow = AboutWindow()
+    private lazy var aboutWindow = AboutWindow(updater: updater)
     private var menuBar: MenuBarController?
     private var subscriptions: Set<AnyCancellable> = []
 
