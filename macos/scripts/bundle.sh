@@ -82,6 +82,19 @@ else
         -json "[\"$id-spks\", \"$id-spki\"]" "$ENTITLEMENTS"
     plutil -insert 'com\.apple\.security\.temporary-exception\.files\.home-relative-path\.read-only' \
         -json '["/Library/Application Support/com.5pm.desktop/"]' "$ENTITLEMENTS"
+    # iCloud, for releases only: macOS starts an app with these only if it carries the provisioning profile that
+    # allows them, and is signed with the certificate named in it. Other builds have no iCloud and hide the switch.
+    if [[ "$SIGN_IDENTITY" == "Developer ID"* && -f Resources/5pm.provisionprofile ]]; then
+        cp Resources/5pm.provisionprofile "$APP/Contents/embedded.provisionprofile"
+        team="$(plutil -extract com\\.apple\\.security\\.application-groups.0 raw "$ENTITLEMENTS" | cut -d. -f1)"
+        plutil -insert 'com\.apple\.application-identifier' -string "$team.$id" "$ENTITLEMENTS"
+        plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$ENTITLEMENTS"
+        plutil -insert 'com\.apple\.developer\.icloud-services' -json '["CloudKit"]' "$ENTITLEMENTS"
+        plutil -insert 'com\.apple\.developer\.icloud-container-identifiers' -json "[\"iCloud.$id\"]" "$ENTITLEMENTS"
+        plutil -insert 'com\.apple\.developer\.icloud-container-environment' -string Production "$ENTITLEMENTS"
+        # Other Macs' changes are announced by push.
+        plutil -insert 'com\.apple\.developer\.aps-environment' -string production "$ENTITLEMENTS"
+    fi
     if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
         plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
     fi
