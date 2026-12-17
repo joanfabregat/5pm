@@ -59,6 +59,10 @@ npm run dev
 
 It is deployed to Cloudflare Pages when a version tag is pushed.
 
+### Releases
+
+Push a version tag, such as `v2.0.0`. GitHub Actions builds, signs and notarizes the Mac app, then publishes the release. A tag such as `v2.0.0-beta.1` makes a pre-release, which installed copies are not offered.
+
 ## License
 
 [MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License.
