@@ -54,6 +54,16 @@ fi
 cp Resources/AppIcon.icns Resources/SpaceGrotesk.woff2 "$APP/Contents/Resources/"
 cp Resources/SpaceGrotesk.woff2 "$WIDGET/Contents/Resources/"
 cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
+# The licences of what the app contains, taken from the dependencies themselves so that they stay up to date.
+{
+    notice() { printf '%s\n\n' "$1"; cat "$2"; printf '\n%s\n\n' "$(printf '=%.0s' {1..78})"; }
+    printf '5pm uses this open-source software. Thank you to its authors.\n\n'
+    notice "Space Grotesk, https://github.com/floriankarsten/space-grotesk" ../public/fonts/OFL.txt
+    if [[ "$EDITION" == github ]]; then
+        sparkle="$(plutil -extract CFBundleShortVersionString raw "$bin/Sparkle.framework/Resources/Info.plist")"
+        notice "Sparkle $sparkle, https://sparkle-project.org" "$SCRATCH/$arch/checkouts/Sparkle/LICENSE"
+    fi
+} >"$APP/Contents/Resources/Acknowledgements.txt"
 cp Resources/App-Info.plist "$APP/Contents/Info.plist"
 cp Resources/Widget-Info.plist "$WIDGET/Contents/Info.plist"
 for plist in "$APP/Contents/Info.plist" "$WIDGET/Contents/Info.plist"; do

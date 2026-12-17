@@ -71,4 +71,4 @@ Push a version tag, such as `v2.0.0`. GitHub Actions builds, signs and notarizes
 
 ## License
 
-[MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License.
+[MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License. The Mac app lists the open-source software it includes under About 5pm › Acknowledgements, and the web version in [licenses.txt](https://5pm.fabreg.at/licenses.txt).
