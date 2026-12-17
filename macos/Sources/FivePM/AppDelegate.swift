@@ -33,7 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
-        settings.$target.removeDuplicates().dropFirst().map { _ in }
+        settings.$target.combineLatest(settings.$dayStart)
+            .removeDuplicates { $0 == $1 }
+            .dropFirst()
+            .map { _ in }
             .merge(with: NotificationCenter.default
                 .publisher(for: NSLocale.currentLocaleDidChangeNotification).map { _ in })
             .receive(on: DispatchQueue.main)

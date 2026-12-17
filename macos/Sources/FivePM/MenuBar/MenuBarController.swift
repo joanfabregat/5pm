@@ -37,6 +37,8 @@ final class MenuBarController: NSObject {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             item.button?.font = .monospacedDigitSystemFont(
                 ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+            item.button?.image = .settingSun
+            item.button?.imagePosition = .imageLeading
             item.menu = menu
             statusItem = item
 
@@ -109,4 +111,18 @@ final class MenuBarController: NSObject {
             openWindow()
         }
     }
+}
+
+private extension NSImage {
+    /// The app icon's sun, reduced to lines.
+    static let settingSun: NSImage = {
+        let svg = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" \
+            stroke="#000" stroke-width="1.5" stroke-linecap="round">\
+            <path d="M4.5 12a4.5 4.5 0 0 1 9 0M1.5 12h15M5.5 15h7M9 3.2v1.6M3.4 6.4l1.1 1.1M14.6 6.4l-1.1 1.1"/></svg>
+            """
+        let image = NSImage(data: Data(svg.utf8))!
+        image.isTemplate = true
+        return image
+    }()
 }

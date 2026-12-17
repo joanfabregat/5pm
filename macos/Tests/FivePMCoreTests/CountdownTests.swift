@@ -27,3 +27,15 @@ private func at(_ hour: Int, _ minute: Int, _ second: Int = 0) -> Date {
     #expect(TargetTime(hour: 9, minute: 30).label(in: Locale(identifier: "fr_FR")) == "09:30")
     #expect(TargetTime.choices.count == 48)
 }
+@Test func tracksTheDay() {
+    let start = TargetTime(hour: 9)
+    func progress(_ date: Date, _ target: TargetTime = TargetTime()) -> Double? {
+        target.dayProgress(from: start, at: date, calendar: utc)
+    }
+    #expect(progress(at(8, 59)) == nil)
+    #expect(progress(at(9, 0)) == 0)
+    #expect(progress(at(13, 0)) == 0.5)
+    #expect(progress(at(17, 0)) == nil)
+    // A night shift ends on the next day.
+    #expect(progress(at(21, 0), TargetTime(hour: 9)) == 0.5)
+}

@@ -12,6 +12,13 @@ public final class SettingsStore: ObservableObject {
             defaults.set(target.minute, forKey: "targetMinute")
         }
     }
+    /// When the sun starts its way down in the widgets.
+    @Published public var dayStart: TargetTime {
+        didSet {
+            defaults.set(dayStart.hour, forKey: "dayStartHour")
+            defaults.set(dayStart.minute, forKey: "dayStartMinute")
+        }
+    }
     @Published public var alwaysOnTop: Bool {
         didSet { defaults.set(alwaysOnTop, forKey: "alwaysOnTop") }
     }
@@ -34,6 +41,7 @@ public final class SettingsStore: ObservableObject {
     public init(defaults: UserDefaults = SettingsStore.sharedDefaults) {
         self.defaults = defaults
         target = Self.target(in: defaults)
+        dayStart = Self.dayStart(in: defaults)
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
         hideFromDock = defaults.bool(forKey: "hideFromDock")
@@ -53,6 +61,13 @@ public final class SettingsStore: ObservableObject {
         TargetTime(
             hour: defaults.object(forKey: "targetHour") as? Int ?? 17,
             minute: defaults.object(forKey: "targetMinute") as? Int ?? 0
+        )
+    }
+
+    nonisolated public static func dayStart(in defaults: UserDefaults = sharedDefaults) -> TargetTime {
+        TargetTime(
+            hour: defaults.object(forKey: "dayStartHour") as? Int ?? 9,
+            minute: defaults.object(forKey: "dayStartMinute") as? Int ?? 0
         )
     }
 }

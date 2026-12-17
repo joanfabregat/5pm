@@ -1,7 +1,7 @@
 import Foundation
 
 /// A time of day to count down to.
-public struct TargetTime: Equatable, Sendable {
+public struct TargetTime: Hashable, Sendable {
     public var hour: Int
     public var minute: Int
 
@@ -17,6 +17,19 @@ public struct TargetTime: Equatable, Sendable {
             matching: DateComponents(hour: hour, minute: minute, second: 0),
             matchingPolicy: .nextTime
         ) ?? date
+    }
+
+    /// How much of the day from `start` to this target has passed at `date`, from 0 to 1.
+    /// Nil before the day has started.
+    public func dayProgress(from start: TargetTime, at date: Date, calendar: Calendar = .current) -> Double? {
+        let end = next(after: date, calendar: calendar)
+        guard let begin = calendar.nextDate(
+            after: end,
+            matching: DateComponents(hour: start.hour, minute: start.minute, second: 0),
+            matchingPolicy: .nextTime,
+            direction: .backward
+        ), begin <= date else { return nil }
+        return date.timeIntervalSince(begin) / end.timeIntervalSince(begin)
     }
 
     /// "5:00 PM" or "17:00", following the Mac's 24-hour time setting.

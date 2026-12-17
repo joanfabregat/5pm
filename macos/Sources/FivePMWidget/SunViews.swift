@@ -1,0 +1,135 @@
+import FivePMCore
+import SwiftUI
+
+private extension CountdownEntry {
+    var dayProgress: Double? { target.dayProgress(from: dayStart, at: date) }
+}
+
+/// The time left over a sun that reaches the sea at the target.
+struct SunsetView: View {
+    let entry: CountdownEntry
+    private let theme = Theme()
+
+    var body: some View {
+        GeometryReader { geometry in
+            let wide = geometry.size.width > geometry.size.height * 1.5
+            TimeLeft(entry: entry, size: wide ? 64 : 42, subtitleSize: wide ? 17 : 13, onScene: true)
+                .padding(18)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        // The system removes the background in its other modes, so the scene moves in front of it.
+        .background { if !theme.isFullColor { SunsetScene(entry: entry) } }
+    }
+}
+
+/// The sun and the sea of the app icon. Before the day starts, the moon is up instead.
+struct SunsetScene: View {
+    let entry: CountdownEntry
+    private let theme = Theme()
+
+    var body: some View {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let wide = size.width > size.height * 1.5
+            let progress = entry.dayProgress
+            let horizon = size.height * 0.76
+            let radius = size.height * (wide ? 0.16 : 0.125)
+            let top = size.height * (wide ? 0.3 : 0.6)
+            let y = top + (horizon + radius * 0.5 - top) * (progress ?? 0)
+            let x = size.width * (wide ? 0.8 : 0.74)
+            let light = theme.isFullColor ? Color(hex: progress == nil ? 0xDCDDF2 : 0xFFE3A3) : .primary
+
+            ZStack(alignment: .topLeading) {
+                if theme.isFullColor { Color(hex: progress == nil ? 0x262A55 : 0xB5462A) }
+                ZStack {
+                    Circle().fill(light).widgetAccentable()
+                    if theme.isFullColor { SleepyFace().stroke(
+                        Color(hex: progress == nil ? 0x262A55 : 0x7A3B69),
+                        style: StrokeStyle(lineWidth: radius * 0.1, lineCap: .round)) }
+                }
+                .frame(width: radius * 2, height: radius * 2)
+                .position(x: x, y: y)
+                .mask(alignment: .top) { Rectangle().frame(height: horizon) }
+                Group {
+                    if theme.isFullColor {
+                        Color(hex: progress == nil ? 0x15173A : 0x4B2545)
+                    } else {
+                        Color.primary.opacity(0.2).frame(height: 2)
+                    }
+                }
+                .padding(.top, horizon)
+                VStack(spacing: size.height * 0.04) {
+                    Capsule().frame(width: radius * 1.6, height: 3)
+                    Capsule().frame(width: radius, height: 3)
+                }
+                .foregroundStyle(light.opacity(theme.isFullColor ? 1 : 0.5))
+                .position(x: x, y: (horizon + size.height) / 2)
+            }
+        }
+    }
+}
+
+/// The icon's closed eyes and smile.
+private struct SleepyFace: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            for (x, y) in [(0.23, 0.36), (0.6, 0.36), (0.415, 0.48)] {
+                let start = CGPoint(x: rect.width * x, y: rect.height * y)
+                path.move(to: start)
+                path.addQuadCurve(
+                    to: CGPoint(x: start.x + rect.width * 0.17, y: start.y),
+                    control: CGPoint(x: start.x + rect.width * 0.085, y: start.y + rect.height * 0.085))
+            }
+        }
+    }
+}
+
+/// The sun on its arc from the start of the day to the target.
+struct SunPathView: View {
+    let entry: CountdownEntry
+    private let theme = Theme()
+
+    var body: some View {
+        HStack(spacing: 16) {
+            TimeLeft(entry: entry, size: 52, subtitleSize: 16)
+            VStack(spacing: 6) {
+                GeometryReader { geometry in
+                    let size = geometry.size
+                    let radius = min(size.width / 2 - 12, size.height - 12)
+                    let center = CGPoint(x: size.width / 2, y: size.height)
+                    let progress = entry.dayProgress
+                    arc(to: 1, center: center, radius: radius)
+                        .stroke(theme.faint, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [0.1, 8]))
+                    Rectangle().fill(theme.faint).frame(height: 2).position(x: center.x, y: center.y)
+                    if let progress {
+                        arc(to: progress, center: center, radius: radius)
+                            .stroke(theme.orange, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                            .widgetAccentable()
+                        Circle().fill(theme.orange).widgetAccentable().frame(width: 22, height: 22)
+                            .position(
+                                x: center.x - radius * cos(progress * .pi), y: center.y - radius * sin(progress * .pi))
+                    }
+                }
+                .mask { Rectangle().padding(.top, -20).padding(.horizontal, -20) }  // Nothing below the horizon.
+                HStack {
+                    Text(entry.dayStart.label)
+                    Spacer()
+                    Text(entry.target.label)
+                }
+                .font(SpaceGrotesk.font(size: 12, weight: 400))
+                .foregroundStyle(theme.secondary)
+            }
+            .frame(height: 96)
+        }
+        .padding(18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func arc(to progress: Double, center: CGPoint, radius: CGFloat) -> Path {
+        Path { path in
+            path.addArc(
+                center: center, radius: radius,
+                startAngle: .degrees(180), endAngle: .degrees(180 + 180 * progress), clockwise: false)
+        }
+    }
+}

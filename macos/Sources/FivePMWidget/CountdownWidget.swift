@@ -3,31 +3,85 @@ import SwiftUI
 import WidgetKit
 
 struct CountdownProvider: TimelineProvider {
-    /// Always "07:19 until 5:00 PM", whatever the time and the settings.
+    /// Always "07:19" left, whatever the time and the settings.
     func placeholder(in context: Context) -> CountdownEntry {
         let target = TargetTime()
         return CountdownEntry(date: target.next(after: .now).addingTimeInterval(-(7 * 60 + 19) * 60), target: target)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CountdownEntry) -> Void) {
-        completion(CountdownEntry(date: .now, target: SettingsStore.target()))
+        completion(CountdownEntry(date: .now, target: SettingsStore.target(), dayStart: SettingsStore.dayStart()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CountdownEntry>) -> Void) {
         // Three hours of entries, reloaded after two: a late reload then never shows a stale value.
-        let entries = CountdownEntry.timeline(to: SettingsStore.target(), from: .now, minutes: 180)
+        let entries = CountdownEntry.timeline(
+            to: SettingsStore.target(), dayStart: SettingsStore.dayStart(), from: .now, minutes: 180)
         completion(Timeline(entries: entries, policy: .after(entries[120].date)))
     }
 }
 
+/// Each design draws its content and the background that the system may remove.
+@MainActor
+private func configuration(
+    kind: String, name: LocalizedStringKey, description: LocalizedStringKey, families: [WidgetFamily],
+    @ViewBuilder content: @escaping (CountdownEntry) -> some View,
+    @ViewBuilder background: @escaping (CountdownEntry) -> some View
+) -> some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: CountdownProvider()) { entry in
+        content(entry)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(entry.countdown.label) until \(entry.target.label)")
+            .containerBackground(for: .widget) { background(entry) }
+    }
+    .configurationDisplayName(name)
+    .description(description)
+    .supportedFamilies(families)
+    .contentMarginsDisabled()
+}
+
 struct CountdownWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "CountdownWidget", provider: CountdownProvider()) { entry in
-            CountdownView(entry: entry)
-        }
-        .configurationDisplayName("Countdown")
-        .description("The time left until your target time.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        configuration(
+            kind: "CountdownWidget", name: "Countdown", description: "Just the time left.",
+            families: [.systemSmall, .systemMedium]
+        ) { CountdownView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+struct SunsetWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "SunsetWidget", name: "Sunset", description: "The sun goes down as your day ends.",
+            families: [.systemSmall, .systemMedium]
+        ) { SunsetView(entry: $0) } background: { SunsetScene(entry: $0) }
+    }
+}
+
+struct DialWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "DialWidget", name: "Timer Dial", description: "The time left as a slice of the clock.",
+            families: [.systemSmall]
+        ) { DialView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+struct HourDotsWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "HourDotsWidget", name: "Hour Dots", description: "One dot for each hour left.",
+            families: [.systemSmall, .systemMedium]
+        ) { HourDotsView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+struct SunPathWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "SunPathWidget", name: "Sun Path", description: "Where you are between start and finish.",
+            families: [.systemMedium]
+        ) { SunPathView(entry: $0) } background: { _ in PlainBackground() }
     }
 }
 
@@ -35,5 +89,11 @@ struct CountdownWidget: Widget {
 struct FivePMWidgets: WidgetBundle {
     init() { SpaceGrotesk.register() }
 
-    var body: some Widget { CountdownWidget() }
+    var body: some Widget {
+        SunsetWidget()
+        SunPathWidget()
+        DialWidget()
+        HourDotsWidget()
+        CountdownWidget()
+    }
 }

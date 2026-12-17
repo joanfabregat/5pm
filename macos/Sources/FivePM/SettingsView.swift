@@ -23,10 +23,10 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Target time", selection: targetIndex) {
-                    ForEach(TargetTime.choices.indices, id: \.self) { index in
-                        Text(TargetTime.choices[index].label).tag(index)
-                    }
+                timePicker(selection: $settings.target) { Text("Target time") }
+                timePicker(selection: $settings.dayStart) {
+                    Text("Day starts at")
+                    Text("For the sun in the widgets")
                 }
             }
             Section {
@@ -59,11 +59,14 @@ struct SettingsView: View {
         .fixedSize()
     }
 
-    private var targetIndex: Binding<Int> {
-        Binding(
-            get: { TargetTime.choices.firstIndex(of: settings.target) ?? -1 },
-            set: { settings.target = TargetTime.choices[$0] }
-        )
+    private func timePicker(
+        selection: Binding<TargetTime>, @ViewBuilder label: () -> some View
+    ) -> some View {
+        Picker(selection: selection) {
+            ForEach(TargetTime.choices, id: \.self) { Text($0.label) }
+        } label: {
+            label()
+        }
     }
 
     private var updateStatus: String? {
