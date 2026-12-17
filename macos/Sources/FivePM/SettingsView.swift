@@ -23,6 +23,26 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
+                Picker("Show 5pm in", selection: $settings.mode) {
+                    Text("Window").tag(AppMode.window)
+                    Text("Menu bar only").tag(AppMode.menuBar)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if settings.mode == .window {
+                    Toggle("Also show in menu bar", isOn: $settings.showInMenuBar)
+                    Toggle("Keep window on top", isOn: $settings.alwaysOnTop)
+                    if #available(macOS 26, *) {
+                        Slider(value: $settings.transparency, in: 0...1) { Text("Window transparency") }
+                    }
+                }
+            } footer: {
+                Text(settings.mode == .window
+                    ? "Close the window at any time, and click the Dock icon to bring it back."
+                    : "No window and no Dock icon. Click the timer in the menu bar for settings.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
                 timePicker(selection: $settings.target) { Text("Target time") }
                 timePicker(selection: $settings.dayStart) {
                     Text("Day starts at")
@@ -32,18 +52,6 @@ struct SettingsView: View {
                     Text("Count overtime")
                     Text("Goes negative after the target, until midnight")
                 }
-            }
-            Section {
-                if #available(macOS 26, *) {
-                    Slider(value: $settings.transparency, in: 0...1) { Text("Transparency") }
-                }
-                Toggle("Always on top", isOn: $settings.alwaysOnTop)
-                Toggle("Show in menu bar", isOn: $settings.showInMenuBar)
-                Toggle(isOn: $settings.hideFromDock) {
-                    Text("Hide from Dock and ⌘-Tab")
-                    Text("Available when shown in the menu bar")
-                }
-                .disabled(!settings.showInMenuBar)
             }
             if updater.isEnabled {
                 Section {

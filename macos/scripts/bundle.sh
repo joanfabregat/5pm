@@ -7,7 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-0.0.0}"
-BUILD="${BUILD:-0}"
+# macOS caches an app's list of widgets by build number, so local builds each need their own. The leading
+# zero keeps them older than any release.
+BUILD="${BUILD:-0.$(date +%s)}"
 ARCHS="${ARCHS:-arm64 x86_64}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 APP="build/5pm.app"

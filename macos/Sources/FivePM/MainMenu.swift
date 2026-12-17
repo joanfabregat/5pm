@@ -38,6 +38,7 @@ func makeMainMenu() -> NSMenu {
             item("Zoom", #selector(NSWindow.performZoom)),
             .separator(),
             item("Close Window", #selector(NSWindow.performClose), "w"),
+            item("Show Timer", #selector(AppDelegate.showMainWindow), "0"),
         ]),
     ]
     for (title, items) in menus {

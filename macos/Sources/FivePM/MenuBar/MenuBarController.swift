@@ -2,13 +2,15 @@ import AppKit
 import Combine
 import FivePMCore
 
-/// Shows the countdown in the menu bar while `settings.showInMenuBar` is on.
+/// Shows the countdown in the menu bar: always in menu bar mode, and as an option in window mode.
 @MainActor
 final class MenuBarController: NSObject {
     private let settings: SettingsStore
     private let openWindow: () -> Void
     private let openSettings: () -> Void
     private let targetItem = NSMenuItem()
+    private lazy var openItem = item("Open 5pm", #selector(open))
+    private lazy var hideItem = item("Hide from Menu Bar", #selector(hideFromMenuBar))
     private lazy var menu = makeMenu()
     private var target: TargetTime
     private var countsOvertime: Bool
@@ -27,12 +29,15 @@ final class MenuBarController: NSObject {
         countsOvertime = settings.countsOvertime
         super.init()
         // Use the published values: the store's own properties still hold the old ones at this point.
-        settingsChanges = settings.$showInMenuBar.combineLatest(settings.$target, settings.$countsOvertime)
-            .sink { [weak self] show, target, countsOvertime in
+        settingsChanges = settings.$mode
+            .combineLatest(settings.$showInMenuBar, settings.$target, settings.$countsOvertime)
+            .sink { [weak self] mode, showInMenuBar, target, countsOvertime in
                 guard let self else { return }
                 self.target = target
                 self.countsOvertime = countsOvertime
-                show ? self.show() : self.hide()
+                openItem.isHidden = mode == .menuBar
+                hideItem.isHidden = mode == .menuBar
+                mode == .menuBar || showInMenuBar ? show() : hide()
             }
     }
 
@@ -95,24 +100,24 @@ final class MenuBarController: NSObject {
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
         menu.addItem(targetItem)  // Disabled, since it has no action.
-        menu.addItem(withTitle: "Open 5pm", action: #selector(open), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "").target = self
+        menu.addItem(openItem)
+        menu.addItem(item("Settings…", #selector(showSettings)))
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Hide from Menu Bar", action: #selector(hideFromMenuBar), keyEquivalent: "").target = self
+        menu.addItem(hideItem)
         menu.addItem(withTitle: "Quit 5pm", action: #selector(NSApplication.terminate), keyEquivalent: "").target = NSApp
         return menu
+    }
+
+    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        return item
     }
 
     @objc private func open() { openWindow() }
     @objc private func showSettings() { openSettings() }
 
-    @objc private func hideFromMenuBar() {
-        settings.showInMenuBar = false
-        // Without the item or a window, nothing would show that the app is running.
-        if !NSApp.windows.contains(where: { $0.canBecomeMain && ($0.isVisible || $0.isMiniaturized) }) {
-            openWindow()
-        }
-    }
+    @objc private func hideFromMenuBar() { settings.showInMenuBar = false }
 }
 
 private extension NSImage {

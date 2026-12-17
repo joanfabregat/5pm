@@ -43,26 +43,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { WidgetCenter.shared.reloadAllTimelines() }
             .store(in: &subscriptions)
 
-        settings.$showInMenuBar.combineLatest(settings.$hideFromDock)
-            .map { $0 && $1 }
-            .removeDuplicates()
-            .sink { hidden in
-                let wasActive = NSApp.isActive
-                NSApp.setActivationPolicy(hidden ? .accessory : .regular)
-                // Changing the policy deactivates the app, which would send its windows behind others.
-                if wasActive { DispatchQueue.main.async { NSApp.activate() } }
-            }
-            .store(in: &subscriptions)
-
         menuBar = MenuBarController(
             settings: settings,
-            openWindow: { [weak self] in self?.showMainWindow() },
+            openWindow: { [weak self] in self?.showMainWindow(nil) },
             openSettings: { [weak self] in self?.showSettings(nil) })
-        showMainWindow()
+        settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)
+        NSApp.activate()
         trackLaunch()
     }
 
-    func showMainWindow() {
+    private func apply(_ mode: AppMode) {
+        let wasActive = NSApp.isActive
+        NSApp.setActivationPolicy(mode == .window ? .regular : .accessory)
+        if mode == .window { mainWindow?.makeKeyAndOrderFront(nil) } else { mainWindow?.close() }
+        // The mode is chosen in the settings window, so keep that in front.
+        if settingsWindow.isVisible { settingsWindow.makeKeyAndOrderFront(nil) }
+        // Changing the policy deactivates the app, which would send its windows behind others.
+        if wasActive { DispatchQueue.main.async { NSApp.activate() } }
+    }
+
+    @objc func showMainWindow(_ sender: Any?) {
         mainWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
@@ -73,13 +73,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    /// Runs when the app is opened again. In menu bar mode the settings are the only window, and a way back
+    /// when the menu bar has no room for the timer.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        showMainWindow()
+        settings.mode == .window ? showMainWindow(nil) : showSettings(nil)
         return false
-    }
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        !settings.showInMenuBar
     }
 
     /// Counts launches of released versions; development builds are 0.0.0.

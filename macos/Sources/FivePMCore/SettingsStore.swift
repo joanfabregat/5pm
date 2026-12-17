@@ -1,6 +1,14 @@
 import Combine
 import Foundation
 
+/// How the app appears. Widgets work in both modes.
+public enum AppMode: String, CaseIterable, Sendable {
+    /// A window and a Dock icon, with the menu bar timer as an option.
+    case window
+    /// Only the menu bar timer.
+    case menuBar
+}
+
 /// Settings shared by the app and its widget through the app group.
 @MainActor
 public final class SettingsStore: ObservableObject {
@@ -26,12 +34,12 @@ public final class SettingsStore: ObservableObject {
     @Published public var alwaysOnTop: Bool {
         didSet { defaults.set(alwaysOnTop, forKey: "alwaysOnTop") }
     }
+    @Published public var mode: AppMode {
+        didSet { defaults.set(mode.rawValue, forKey: "mode") }
+    }
+    /// Whether window mode also has the menu bar timer.
     @Published public var showInMenuBar: Bool {
         didSet { defaults.set(showInMenuBar, forKey: "showInMenuBar") }
-    }
-    /// Only applies while `showInMenuBar` is on: the app would otherwise be unreachable.
-    @Published public var hideFromDock: Bool {
-        didSet { defaults.set(hideFromDock, forKey: "hideFromDock") }
     }
 
     /// How much of the glass shows through the window, from 0 to 1.
@@ -48,8 +56,8 @@ public final class SettingsStore: ObservableObject {
         dayStart = Self.dayStart(in: defaults)
         countsOvertime = Self.countsOvertime(in: defaults)
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
+        mode = defaults.string(forKey: "mode").flatMap(AppMode.init) ?? .window
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
-        hideFromDock = defaults.bool(forKey: "hideFromDock")
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         // The target's label depends on the Mac's 24-hour time setting.
         localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
