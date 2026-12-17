@@ -4,18 +4,10 @@ import SwiftUI
 /// The Tailwind colours of the original design, as light/dark pairs.
 enum Palette {
     static let primary = color(0x18181B, 0xF4F4F5)
-    static let onButton = color(0xFFFFFF, 0x18181B)
-    static let buttonHover = color(0x27272A, 0xE4E4E7)
     static let secondary = color(0x71717B, 0x9F9FA9)
     static let secondaryHover = color(0x3F3F46, 0xE4E4E7)
     static let hoverFill = color(0xF4F4F5, 0x27272A)
-    static let label = color(0x52525C, 0x9F9FA9)
-    static let field = color(0xFFFFFF, 0x27272A)
-    static let fieldBorder = color(0xD4D4D8, 0x52525C)
-    static let headerShade = color(0x000000, 0xFFFFFF).opacity(0.03)
     static let blue = color(0x2B7FFF, 0x2B7FFF)
-    static let green = color(0x00A63E, 0x05DF72)
-    static let red = color(0xFB2C36, 0xFF6467)
 
     /// Between the glass and the text, so that it stays legible over any background.
     static let glassScrim = color(0xE4E4E7, 0x18181B).opacity(0.6)

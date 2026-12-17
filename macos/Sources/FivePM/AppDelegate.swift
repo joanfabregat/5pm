@@ -9,9 +9,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LegacySettings.importOnFirstLaunch()
         return SettingsStore()
     }()
-    private let navigation = Navigation()
     private let updater = Updater()
     private var mainWindow: MainWindow?
+    private lazy var settingsWindow = SettingsWindow(settings: settings, updater: updater)
     private var menuBar: MenuBarController?
     private var subscriptions: Set<AnyCancellable> = []
 
@@ -22,12 +22,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let window = MainWindow(
             defaults: settings.defaults,
-            rootView: MainView(settings: settings, navigation: navigation, updater: updater)
+            rootView: MainView(settings: settings, updater: updater) { [weak self] in self?.showSettings(nil) }
         )
         window.delegate = self
         mainWindow = window
         settings.$alwaysOnTop
-            .sink { window.level = $0 ? .floating : .normal }
+            .sink { [weak self] onTop in
+                window.level = onTop ? .floating : .normal
+                self?.settingsWindow.level = window.level  // Otherwise it could open behind the main window.
+            }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
         settings.$target.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
@@ -45,8 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func showSettings(_ sender: Any?) {
-        navigation.showsSettings = true
-        showMainWindow()
+        if !settingsWindow.isVisible { settingsWindow.center() }
+        settingsWindow.makeKeyAndOrderFront(nil)
+        NSApp.activate()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -60,8 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Counts launches of released versions; development builds are 0.0.0.
     private func trackLaunch() {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        guard let version, version != "0.0.0" else { return }
+        guard Bundle.main.shortVersion != "0.0.0" else { return }
         let url = URL(string: "https://umami.ffinfra.com/p/AGbhDKfG6?t=\(Int(Date.now.timeIntervalSince1970 * 1000))")!
         URLSession.shared.dataTask(with: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)).resume()
     }
@@ -70,5 +73,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSWindowDelegate {
     func windowDidMove(_ notification: Notification) { mainWindow?.saveFrame() }
     func windowDidResize(_ notification: Notification) { mainWindow?.saveFrame() }
-    func windowWillClose(_ notification: Notification) { navigation.showsSettings = false }
 }

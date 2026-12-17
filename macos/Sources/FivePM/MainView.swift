@@ -1,24 +1,15 @@
 import FivePMCore
 import SwiftUI
 
-@MainActor
-final class Navigation: ObservableObject {
-    @Published var showsSettings = false
-}
-
-/// The window's content: the countdown or the settings, under the update banner.
+/// The window's content: the countdown, under the update banner.
 struct MainView: View {
     let settings: SettingsStore
-    @ObservedObject var navigation: Navigation
     @ObservedObject var updater: Updater
+    let openSettings: () -> Void
 
     var body: some View {
         ZStack(alignment: .top) {
-            if navigation.showsSettings {
-                SettingsView(settings: settings, updater: updater) { navigation.showsSettings = false }
-            } else {
-                CountdownView(settings: settings) { navigation.showsSettings = true }
-            }
+            CountdownView(settings: settings, openSettings: openSettings)
             WindowDragArea().frame(height: 40)
             if let version = updater.availableVersion { updateBanner(version) }
         }
