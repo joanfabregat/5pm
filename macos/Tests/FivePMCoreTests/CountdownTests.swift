@@ -11,12 +11,26 @@ private func at(_ hour: Int, _ minute: Int, _ second: Int = 0) -> Date {
     utc.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: hour, minute: minute, second: second))!
 }
 
+private func label(_ date: Date, _ target: TargetTime = TargetTime(), overtime: Bool) -> String {
+    Countdown(to: target, from: date, overtime: overtime, calendar: utc).label
+}
+
 @Test func roundsDownToTheMinute() {
-    #expect(Countdown(to: TargetTime(), from: at(9, 40, 30), calendar: utc).label == "07:19")
+    for overtime in [true, false] {
+        #expect(label(at(9, 40, 30), overtime: overtime) == "07:19")
+    }
 }
 @Test func rollsOverAtTheTarget() {
-    #expect(Countdown(to: TargetTime(), from: at(17, 0), calendar: utc).label == "24:00")
-    #expect(Countdown(to: TargetTime(), from: at(17, 0, 1), calendar: utc).label == "23:59")
+    #expect(label(at(17, 0), overtime: false) == "24:00")
+    #expect(label(at(17, 0, 1), overtime: false) == "23:59")
+}
+@Test func countsOvertimeUntilMidnight() {
+    #expect(label(at(17, 0), overtime: true) == "00:00")
+    #expect(label(at(17, 0, 59), overtime: true) == "00:00")
+    #expect(label(at(17, 12), overtime: true) == "\u{2212}00:12")
+    #expect(label(at(23, 59, 59), overtime: true) == "\u{2212}06:59")
+    #expect(label(at(0, 0), overtime: true) == "17:00")
+    #expect(label(at(12, 0), TargetTime(hour: 0), overtime: true) == "12:00")
 }
 @Test func formatsTargets() {
     let us = Locale(identifier: "en_US"), us24 = Locale(identifier: "en_US@hours=h23")

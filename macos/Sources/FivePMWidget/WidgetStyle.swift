@@ -13,6 +13,9 @@ struct Theme: DynamicProperty {
     var secondary: Color { pick(0x71717B, 0x9F9FA9, .secondary) }
     var faint: Color { pick(0xE4E4E7, 0x3F3F46, .primary.opacity(0.2)) }
     var orange: Color { pick(0xFF8A5B, 0xFF8A5B, .primary) }
+    private var red: Color { pick(0xE5484D, 0xE5484D, .primary) }
+
+    func accent(_ countdown: Countdown) -> Color { countdown.isOvertime ? red : orange }
 
     private func pick(_ light: Int, _ dark: Int, _ system: Color) -> Color {
         isFullColor ? Color(hex: colorScheme == .dark ? dark : light) : system
@@ -31,7 +34,7 @@ struct PlainBackground: View {
     var body: some View { theme.background }
 }
 
-/// "07:19" over "until 17:00".
+/// "07:19" over "until 17:00", or "-00:12" over "since 17:00" in overtime.
 struct TimeLeft: View {
     let entry: CountdownEntry
     let size: CGFloat
@@ -48,7 +51,7 @@ struct TimeLeft: View {
                 .padding(.vertical, -0.138 * size)  // Trims the font's line height to the text size.
                 .foregroundStyle(onScene && theme.isFullColor ? .white : theme.primary)
                 .widgetAccentable()
-            Text("until \(entry.target.label)")
+            Text(entry.countdown.caption)
                 .font(SpaceGrotesk.font(size: subtitleSize, weight: 400))
                 .foregroundStyle(onScene && theme.isFullColor ? Color(hex: 0xFFF1E3) : theme.secondary)
         }

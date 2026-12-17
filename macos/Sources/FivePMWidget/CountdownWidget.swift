@@ -10,14 +10,18 @@ struct CountdownProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (CountdownEntry) -> Void) {
-        completion(CountdownEntry(date: .now, target: SettingsStore.target(), dayStart: SettingsStore.dayStart()))
+        completion(current)
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<CountdownEntry>) -> Void) {
         // Three hours of entries, reloaded after two: a late reload then never shows a stale value.
-        let entries = CountdownEntry.timeline(
-            to: SettingsStore.target(), dayStart: SettingsStore.dayStart(), from: .now, minutes: 180)
-        completion(Timeline(entries: entries, policy: .after(entries[120].date)))
+        completion(Timeline(entries: current.timeline(minutes: 180), policy: .after(.now + 120 * 60)))
+    }
+
+    private var current: CountdownEntry {
+        CountdownEntry(
+            date: .now, target: SettingsStore.target(), dayStart: SettingsStore.dayStart(),
+            countsOvertime: SettingsStore.countsOvertime())
     }
 }
 
@@ -31,7 +35,7 @@ private func configuration(
     StaticConfiguration(kind: kind, provider: CountdownProvider()) { entry in
         content(entry)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(entry.countdown.label) until \(entry.target.label)")
+            .accessibilityLabel("\(entry.countdown.label) \(entry.countdown.caption)")
             .containerBackground(for: .widget) { background(entry) }
     }
     .configurationDisplayName(name)

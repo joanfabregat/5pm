@@ -6,25 +6,30 @@ struct CountdownEntry: TimelineEntry {
     let date: Date
     let target: TargetTime
     var dayStart = TargetTime(hour: 9)
+    var countsOvertime = true
 
-    var countdown: Countdown { Countdown(to: target, from: date) }
+    var countdown: Countdown { countdown(in: .current) }
 
-    /// One entry for `start`, then one each time the displayed value changes during the next `minutes`.
+    private func countdown(in calendar: Calendar) -> Countdown {
+        Countdown(to: target, from: date, overtime: countsOvertime, calendar: calendar)
+    }
+
+    /// This entry, then one each time the displayed value changes during the next `minutes`.
     ///
-    /// The countdown rounds down, so a new value starts just after each whole minute left, here one second
-    /// after. The target itself is the exception: it reads 24:00 at once, then 23:59 a second later.
-    static func timeline(
-        to target: TargetTime, dayStart: TargetTime = TargetTime(hour: 9), from start: Date, minutes: Int,
-        calendar: Calendar = .current
-    ) -> [CountdownEntry] {
-        let end = target.next(after: start, calendar: calendar)
-        let minutesLeft = Int(end.timeIntervalSince(start)) / 60
-        var dates = [start]
-        for minute in (minutesLeft - minutes + 1...minutesLeft).reversed() {
-            let boundary = end.addingTimeInterval(TimeInterval(-minute * 60))
-            if minute == 0 { dates.append(boundary) }
-            dates.append(boundary.addingTimeInterval(1))
+    /// Targets are on whole minutes and both directions round down, so the value can only change on a whole
+    /// minute (overtime, the target, midnight) or just after it (the countdown), here one second after.
+    func timeline(minutes: Int, calendar: Calendar = .current) -> [CountdownEntry] {
+        let minute = (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60
+        var entries = [self]
+        for offset in 0...minutes {
+            for second in [0, 1] {
+                let date = Date(timeIntervalSinceReferenceDate: minute + Double(offset * 60 + second))
+                guard date > self.date else { continue }
+                let entry = CountdownEntry(
+                    date: date, target: target, dayStart: dayStart, countsOvertime: countsOvertime)
+                if entry.countdown(in: calendar) != entries.last?.countdown(in: calendar) { entries.append(entry) }
+            }
         }
-        return dates.map { CountdownEntry(date: $0, target: target, dayStart: dayStart) }
+        return entries
     }
 }

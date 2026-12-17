@@ -67,20 +67,24 @@ struct CountdownView: View {
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let digits = min(max(64, min(size.height * 0.45, size.width * 0.32)), 224)
             let subtitle = min(max(14, min(size.height * 0.08, size.width * 0.055)), 32)
-            VStack(spacing: 4) {
-                TimelineView(everyMinute) { context in
-                    Text(Countdown(to: settings.target, from: context.date).label)
+            TimelineView(everyMinute) { context in
+                let countdown = Countdown(
+                    to: settings.target, from: context.date, overtime: settings.countsOvertime)
+                // Overtime is narrower, to leave room for the minus sign.
+                let digits = min(
+                    max(64, min(size.height * 0.45, size.width * (countdown.isOvertime ? 0.27 : 0.32))), 224)
+                VStack(spacing: 4) {
+                    Text(countdown.label)
                         .font(SpaceGrotesk.font(size: digits, weight: 700, tabularDigits: true))
                         .tracking(digits * -0.025)
                         .foregroundStyle(Palette.primary)
                         .frame(height: digits)
+                    Text(countdown.caption)
+                        .font(SpaceGrotesk.font(size: subtitle, weight: 400))
+                        .foregroundStyle(secondaryColor)
+                        .frame(height: subtitle * 1.5)
                 }
-                Text("until \(settings.target.label)")
-                    .font(SpaceGrotesk.font(size: subtitle, weight: 400))
-                    .foregroundStyle(secondaryColor)
-                    .frame(height: subtitle * 1.5)
             }
             .fixedSize()
             .frame(width: size.width, height: size.height)

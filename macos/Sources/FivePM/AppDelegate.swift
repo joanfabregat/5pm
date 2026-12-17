@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
-        settings.$target.combineLatest(settings.$dayStart)
+        settings.$target.combineLatest(settings.$dayStart, settings.$countsOvertime)
             .removeDuplicates { $0 == $1 }
             .dropFirst()
             .map { _ in }

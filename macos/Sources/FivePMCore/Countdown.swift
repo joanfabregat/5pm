@@ -47,17 +47,32 @@ public struct TargetTime: Hashable, Sendable {
     public static let choices = (0..<48).map { TargetTime(hour: $0 / 2, minute: $0 % 2 * 30) }
 }
 
-/// Time left until a target, rounded down to the minute.
+/// Time left until a target or, as overtime, passed since it. Rounded down to the minute.
 public struct Countdown: Equatable, Sendable {
+    public let target: TargetTime
     public let hours: Int
     public let minutes: Int
+    public let isOvertime: Bool
 
-    public init(to target: TargetTime, from date: Date, calendar: Calendar = .current) {
-        let seconds = Int(target.next(after: date, calendar: calendar).timeIntervalSince(date))
+    /// With `overtime`, time past the target counts up until midnight, instead of down to tomorrow's target.
+    public init(to target: TargetTime, from date: Date, overtime: Bool, calendar: Calendar = .current) {
+        self.target = target
+        let next = target.next(after: date, calendar: calendar)
+        // A target at midnight has no time left in its day to go over.
+        isOvertime = overtime && target != TargetTime(hour: 0) && !calendar.isDate(next, inSameDayAs: date)
+        let passed = calendar.date(bySettingHour: target.hour, minute: target.minute, second: 0, of: date) ?? date
+        let seconds = Int(isOvertime ? date.timeIntervalSince(passed) : next.timeIntervalSince(date))
         hours = seconds / 3600
         minutes = seconds % 3600 / 60
     }
 
-    /// "07:19"
-    public var label: String { String(format: "%02d:%02d", hours, minutes) }
+    public var totalMinutes: Int { hours * 60 + minutes }
+
+    /// "07:19", or "-00:12" in overtime.
+    public var label: String {
+        String(format: "%@%02d:%02d", isOvertime && totalMinutes > 0 ? "\u{2212}" : "", hours, minutes)
+    }
+
+    /// "until 5:00 PM", or "since 5:00 PM" in overtime.
+    public var caption: String { "\(isOvertime ? "since" : "until") \(target.label)" }
 }

@@ -28,6 +28,10 @@ struct SettingsView: View {
                     Text("Day starts at")
                     Text("For the sun in the widgets")
                 }
+                Toggle(isOn: $settings.countsOvertime) {
+                    Text("Count overtime")
+                    Text("Goes negative after the target, until midnight")
+                }
             }
             Section {
                 if #available(macOS 26, *) {

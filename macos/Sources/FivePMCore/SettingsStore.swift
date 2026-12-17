@@ -19,6 +19,10 @@ public final class SettingsStore: ObservableObject {
             defaults.set(dayStart.minute, forKey: "dayStartMinute")
         }
     }
+    /// Whether time past the target counts as overtime until midnight.
+    @Published public var countsOvertime: Bool {
+        didSet { defaults.set(countsOvertime, forKey: "countsOvertime") }
+    }
     @Published public var alwaysOnTop: Bool {
         didSet { defaults.set(alwaysOnTop, forKey: "alwaysOnTop") }
     }
@@ -42,6 +46,7 @@ public final class SettingsStore: ObservableObject {
         self.defaults = defaults
         target = Self.target(in: defaults)
         dayStart = Self.dayStart(in: defaults)
+        countsOvertime = Self.countsOvertime(in: defaults)
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
         hideFromDock = defaults.bool(forKey: "hideFromDock")
@@ -62,6 +67,10 @@ public final class SettingsStore: ObservableObject {
             hour: defaults.object(forKey: "targetHour") as? Int ?? 17,
             minute: defaults.object(forKey: "targetMinute") as? Int ?? 0
         )
+    }
+
+    nonisolated public static func countsOvertime(in defaults: UserDefaults = sharedDefaults) -> Bool {
+        defaults.object(forKey: "countsOvertime") == nil || defaults.bool(forKey: "countsOvertime")
     }
 
     nonisolated public static func dayStart(in defaults: UserDefaults = sharedDefaults) -> TargetTime {
