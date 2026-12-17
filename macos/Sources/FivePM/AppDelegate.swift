@@ -33,11 +33,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
-        settings.$target.removeDuplicates().dropFirst().receive(on: DispatchQueue.main)
-            .sink { _ in WidgetCenter.shared.reloadAllTimelines() }
+        settings.$target.removeDuplicates().dropFirst().map { _ in }
+            .merge(with: NotificationCenter.default
+                .publisher(for: NSLocale.currentLocaleDidChangeNotification).map { _ in })
+            .receive(on: DispatchQueue.main)
+            .sink { WidgetCenter.shared.reloadAllTimelines() }
             .store(in: &subscriptions)
 
-        menuBar = MenuBarController(settings: settings) { [weak self] in self?.showMainWindow() }
+        settings.$showInMenuBar.combineLatest(settings.$hideFromDock)
+            .map { $0 && $1 }
+            .removeDuplicates()
+            .sink { hidden in
+                let wasActive = NSApp.isActive
+                NSApp.setActivationPolicy(hidden ? .accessory : .regular)
+                // Changing the policy deactivates the app, which would send its windows behind others.
+                if wasActive { DispatchQueue.main.async { NSApp.activate() } }
+            }
+            .store(in: &subscriptions)
+
+        menuBar = MenuBarController(
+            settings: settings,
+            openWindow: { [weak self] in self?.showMainWindow() },
+            openSettings: { [weak self] in self?.showSettings(nil) })
         showMainWindow()
         trackLaunch()
     }

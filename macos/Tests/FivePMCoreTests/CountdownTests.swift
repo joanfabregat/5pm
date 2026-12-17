@@ -19,8 +19,11 @@ private func at(_ hour: Int, _ minute: Int, _ second: Int = 0) -> Date {
     #expect(Countdown(to: TargetTime(), from: at(17, 0, 1), calendar: utc).label == "23:59")
 }
 @Test func formatsTargets() {
-    #expect(TargetTime(hour: 0, minute: 30).label == "12:30 AM")
-    #expect(TargetTime(hour: 12).label == "12:00 PM")
-    #expect(TargetTime().label == "5:00 PM")
+    let us = Locale(identifier: "en_US"), us24 = Locale(identifier: "en_US@hours=h23")
+    #expect(TargetTime(hour: 0, minute: 30).label(in: us) == "12:30 AM")
+    #expect(TargetTime(hour: 12).label(in: us) == "12:00 PM")
+    #expect(TargetTime().label(in: us) == "5:00 PM")
+    #expect(TargetTime().label(in: us24) == "17:00")
+    #expect(TargetTime(hour: 9, minute: 30).label(in: Locale(identifier: "fr_FR")) == "09:30")
     #expect(TargetTime.choices.count == 48)
 }

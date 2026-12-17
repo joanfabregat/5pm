@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 
 /// Settings shared by the app and its widget through the app group.
@@ -17,14 +18,24 @@ public final class SettingsStore: ObservableObject {
     @Published public var showInMenuBar: Bool {
         didSet { defaults.set(showInMenuBar, forKey: "showInMenuBar") }
     }
+    /// Only applies while `showInMenuBar` is on: the app would otherwise be unreachable.
+    @Published public var hideFromDock: Bool {
+        didSet { defaults.set(hideFromDock, forKey: "hideFromDock") }
+    }
 
     public let defaults: UserDefaults
+    private var localeChanges: AnyCancellable?
 
     public init(defaults: UserDefaults = SettingsStore.sharedDefaults) {
         self.defaults = defaults
         target = Self.target(in: defaults)
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
+        hideFromDock = defaults.bool(forKey: "hideFromDock")
+        // The target's label depends on the Mac's 24-hour time setting.
+        localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
     }
 
     nonisolated public static var sharedDefaults: UserDefaults {

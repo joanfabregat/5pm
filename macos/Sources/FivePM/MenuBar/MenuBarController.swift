@@ -7,6 +7,7 @@ import FivePMCore
 final class MenuBarController: NSObject {
     private let settings: SettingsStore
     private let openWindow: () -> Void
+    private let openSettings: () -> Void
     private let targetItem = NSMenuItem()
     private lazy var menu = makeMenu()
     private var target: TargetTime
@@ -17,9 +18,10 @@ final class MenuBarController: NSObject {
     private var timer: DispatchSourceTimer?
     private var clockChanges: AnyCancellable?
 
-    init(settings: SettingsStore, openWindow: @escaping () -> Void) {
+    init(settings: SettingsStore, openWindow: @escaping () -> Void, openSettings: @escaping () -> Void) {
         self.settings = settings
         self.openWindow = openWindow
+        self.openSettings = openSettings
         target = settings.target
         super.init()
         // Use the published values: the store's own properties still hold the old ones at this point.
@@ -41,7 +43,8 @@ final class MenuBarController: NSObject {
             clockChanges = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
                 .merge(
                     with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange),
-                    NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)
+                    NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange),
+                    NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
                 )
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.refresh() }
@@ -89,6 +92,7 @@ final class MenuBarController: NSObject {
         let menu = NSMenu()
         menu.addItem(targetItem)  // Disabled, since it has no action.
         menu.addItem(withTitle: "Open 5pm", action: #selector(open), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Hide from Menu Bar", action: #selector(hideFromMenuBar), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit 5pm", action: #selector(NSApplication.terminate), keyEquivalent: "").target = NSApp
@@ -96,6 +100,7 @@ final class MenuBarController: NSObject {
     }
 
     @objc private func open() { openWindow() }
+    @objc private func showSettings() { openSettings() }
 
     @objc private func hideFromMenuBar() {
         settings.showInMenuBar = false

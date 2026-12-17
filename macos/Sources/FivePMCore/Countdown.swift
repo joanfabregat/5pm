@@ -19,8 +19,13 @@ public struct TargetTime: Equatable, Sendable {
         ) ?? date
     }
 
-    /// "5:00 PM"
-    public var label: String {
+    /// "5:00 PM" or "17:00", following the Mac's 24-hour time setting.
+    public var label: String { label(in: .current) }
+
+    func label(in locale: Locale) -> String {
+        if [.zeroToTwentyThree, .oneToTwentyFour].contains(locale.hourCycle) {
+            return String(format: "%02d:%02d", hour, minute)
+        }
         let displayHour = hour % 12 == 0 ? 12 : hour % 12
         return String(format: "%d:%02d %@", displayHour, minute, hour >= 12 ? "PM" : "AM")
     }

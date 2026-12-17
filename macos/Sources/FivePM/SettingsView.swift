@@ -32,6 +32,11 @@ struct SettingsView: View {
             Section {
                 Toggle("Always on top", isOn: $settings.alwaysOnTop)
                 Toggle("Show in menu bar", isOn: $settings.showInMenuBar)
+                Toggle(isOn: $settings.hideFromDock) {
+                    Text("Hide from Dock and ⌘-Tab")
+                    Text("Available when shown in the menu bar")
+                }
+                .disabled(!settings.showInMenuBar)
             }
             if updater.isEnabled {
                 Section {
