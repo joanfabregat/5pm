@@ -50,29 +50,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openWindow: { [weak self] in self?.showMainWindow(nil) },
             openSettings: { [weak self] in self?.showSettings(nil) })
         settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)
-        NSApp.activate()
+        if settings.mode == .window { showMainWindow(nil) }
         trackLaunch()
     }
 
     private func apply(_ mode: AppMode) {
-        let wasActive = NSApp.isActive
         NSApp.setActivationPolicy(mode == .window ? .regular : .accessory)
-        if mode == .window { mainWindow?.makeKeyAndOrderFront(nil) } else { mainWindow?.close() }
-        // The mode is chosen in the settings window, so keep that in front.
-        if settingsWindow.isVisible { settingsWindow.makeKeyAndOrderFront(nil) }
-        // Changing the policy deactivates the app, which would send its windows behind others.
-        if wasActive { DispatchQueue.main.async { NSApp.activate() } }
+        if mode == .window { mainWindow?.orderFront(nil) } else { mainWindow?.close() }
+        // Changing the policy deactivates the app a moment later, which buries its windows behind others. The
+        // mode is chosen in the settings window, so bring that one back.
+        guard settingsWindow.isVisible else { return }
+        DispatchQueue.main.async { [self] in bringForward(settingsWindow) }
     }
 
-    @objc func showMainWindow(_ sender: Any?) {
-        mainWindow?.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+    /// macOS may refuse to activate the app, mostly without a Dock icon, and would then leave the window behind
+    /// others. `orderFrontRegardless` does not depend on that.
+    private func bringForward(_ window: NSWindow?) {
+        window?.makeKeyAndOrderFront(nil)
+        window?.orderFrontRegardless()
+        NSApp.activate(ignoringOtherApps: true)
     }
+
+    @objc func showMainWindow(_ sender: Any?) { bringForward(mainWindow) }
 
     @objc func showSettings(_ sender: Any?) {
         if !settingsWindow.isVisible { settingsWindow.center() }
-        settingsWindow.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        bringForward(settingsWindow)
     }
 
     func applicationDidBecomeActive(_ notification: Notification) { notifier.retryIfBlocked() }
