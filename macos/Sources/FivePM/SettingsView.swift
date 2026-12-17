@@ -1,9 +1,12 @@
 import AppKit
+import Combine
 import FivePMCore
 import SwiftUI
 
 /// A standard settings window: it fits its content, and changes apply at once.
 final class SettingsWindow: NSWindow {
+    private var modeChanges: AnyCancellable?
+
     init(settings: SettingsStore, updater: Updater, notifier: Notifier) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
@@ -16,6 +19,15 @@ final class SettingsWindow: NSWindow {
             Self.tab("Menu Bar", "menubar.rectangle", MenuBarSettings(settings: settings)),
             Self.tab("Notifications", "bell", NotificationSettings(settings: settings, notifier: notifier)),
         ]
+        let windowTab = Self.tab("Window", "macwindow", WindowSettings(settings: settings))
+        modeChanges = settings.$mode.removeDuplicates().sink { mode in
+            // Without a window there is nothing to set up.
+            if mode == .window {
+                tabs.insertTabViewItem(windowTab, at: 1)
+            } else if tabs.tabViewItems.contains(windowTab) {
+                tabs.removeTabViewItem(windowTab)
+            }
+        }
         tabs.canPropagateSelectedChildViewControllerTitle = false
         contentViewController = tabs
         title = "5pm Settings"
@@ -23,7 +35,7 @@ final class SettingsWindow: NSWindow {
 
     private static func tab(_ title: String, _ symbol: String, _ content: some View) -> NSTabViewItem {
         let controller = NSHostingController(
-            rootView: content.formStyle(.grouped).scrollDisabled(true).frame(width: 360).fixedSize())
+            rootView: content.formStyle(.grouped).scrollDisabled(true).frame(width: 420).fixedSize())
         controller.sizingOptions = .preferredContentSize
         controller.title = title
         let item = NSTabViewItem(viewController: controller)
@@ -40,28 +52,15 @@ private struct GeneralSettings: View {
     @ObservedObject var updater: Updater
 
     var body: some View {
+        VStack(spacing: 0) {
+            ModePicker(mode: $settings.mode, target: settings.target)
+                .padding([.top, .horizontal], 20)
+            form
+        }
+    }
+
+    private var form: some View {
         Form {
-            Section {
-                Picker("Show 5pm in", selection: $settings.mode) {
-                    Text("Window").tag(AppMode.window)
-                    Text("Menu bar only").tag(AppMode.menuBar)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(maxWidth: .infinity)
-                if settings.mode == .window {
-                    Toggle("Also show in menu bar", isOn: $settings.showInMenuBar)
-                    Toggle("Keep window on top", isOn: $settings.alwaysOnTop)
-                    if #available(macOS 26, *) {
-                        Slider(value: $settings.transparency, in: 0...1) { Text("Window transparency") }
-                    }
-                }
-            } footer: {
-                Text(settings.mode == .window
-                    ? "Close the window at any time, and click the Dock icon to bring it back."
-                    : "No window and no Dock icon. Click the timer in the menu bar for settings.")
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             Section {
                 timePicker(selection: $settings.target) { Text("Target time") }
                 timePicker(selection: $settings.dayStart) {
@@ -111,11 +110,30 @@ private struct GeneralSettings: View {
     }
 }
 
+private struct WindowSettings: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Toggle(isOn: $settings.alwaysOnTop) {
+                Text("Keep on top")
+                Text("Stays above your other windows")
+            }
+            if #available(macOS 26, *) {
+                Slider(value: $settings.transparency, in: 0...1) { Text("Transparency") }
+            }
+        }
+    }
+}
+
 private struct MenuBarSettings: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
         Form {
+            if settings.mode == .window {
+                Toggle("Show timer in menu bar", isOn: $settings.showInMenuBar)
+            }
             Section {
                 // The icon and the time can't both be hidden.
                 Picker("Icon", selection: $settings.menuBarIcon) {
@@ -136,11 +154,6 @@ private struct MenuBarSettings: View {
                 Toggle(isOn: $settings.menuBarColors) {
                     Text("Change color")
                     Text("Orange in the last hour, red in overtime")
-                }
-            } footer: {
-                if !settings.showsMenuBarTimer {
-                    Text("Turn on “Also show in menu bar” in General to use these.")
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .disabled(!settings.showsMenuBarTimer)
