@@ -4,9 +4,14 @@ import PackageDescription
 let package = Package(
     name: "FivePM",
     platforms: [.macOS(.v14)],
+    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0")],
     targets: [
         .target(name: "FivePMCore", swiftSettings: [.unsafeFlags(["-application-extension"])]),
-        .executableTarget(name: "FivePM", dependencies: ["FivePMCore"]),
+        .executableTarget(
+            name: "FivePM",
+            dependencies: ["FivePMCore", .product(name: "Sparkle", package: "Sparkle")],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
         .executableTarget(
             name: "FivePMWidget",
             dependencies: ["FivePMCore"],
@@ -14,5 +19,6 @@ let package = Package(
             linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
         .testTarget(name: "FivePMCoreTests", dependencies: ["FivePMCore"]),
+        .testTarget(name: "FivePMTests", dependencies: ["FivePM"]),
     ]
 )

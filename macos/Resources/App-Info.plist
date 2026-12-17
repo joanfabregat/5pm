@@ -16,5 +16,8 @@
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSHumanReadableCopyright</key><string>© Joan Fabrégat</string>
+    <key>SUFeedURL</key><string>https://github.com/joanfabregat/5pm/releases/latest/download/appcast.xml</string>
+    <key>SUEnableAutomaticChecks</key><false/>
+    <key>SUAllowsAutomaticUpdates</key><false/>
 </dict>
 </plist>
