@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in 5pm does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: And what did you expect instead? A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I see it too?
+      placeholder: |
+        1. Open Settings
+        2. ...
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      options:
+        - Window
+        - Menu bar
+        - Widget
+        - Settings
+        - Notifications
+        - Updates or installation
+        - Website
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 5pm version
+      description: Leave it empty for the website.
+      placeholder: 2.0.0
+  - type: input
+    id: system
+    attributes:
+      label: macOS version, or browser
+      placeholder: macOS 26.2
+    validations:
+      required: true

@@ -1,0 +1,71 @@
+import Combine
+import FivePMCore
+import UserNotifications
+
+/// Keeps the scheduled notifications in line with the settings. macOS delivers them, even when the app is closed.
+@MainActor
+final class Notifier: NSObject, ObservableObject {
+    enum Permission { case allowed, undecided, denied }
+
+    @Published private(set) var permission = Permission.allowed
+    private let settings: SettingsStore
+    private var settingsChanges: AnyCancellable?
+    private var isAsking = false
+
+    init(settings: SettingsStore) { self.settings = settings }
+
+    func start() {
+        UNUserNotificationCenter.current().delegate = self
+        settingsChanges = settings.objectWillChange
+            .receive(on: DispatchQueue.main)  // Wait until the values have changed.
+            .prepend(())
+            .map { [settings] in settings.reminders }
+            .removeDuplicates()
+            .sink { [weak self] _ in Task { await self?.update() } }
+    }
+
+    /// Looks again after the user may have allowed notifications in System Settings.
+    func retryIfBlocked() {
+        if permission != .allowed { Task { await update() } }
+    }
+
+    private func update() async {
+        await schedule()
+        // macOS refuses a second request while the first one waits for an answer.
+        guard permission == .undecided, !settings.reminders.isEmpty, !isAsking else { return }
+        isAsking = true
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        isAsking = false
+        await schedule()
+    }
+
+    private func schedule() async {
+        permission = switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        case .notDetermined: .undecided
+        case .denied: .denied
+        default: .allowed
+        }
+        replaceScheduled(with: permission == .allowed ? settings.reminders : [])
+    }
+
+    private func replaceScheduled(with reminders: [Reminder]) {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        for (index, reminder) in reminders.enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = reminder.title
+            content.body = reminder.body
+            content.sound = .default
+            center.add(UNNotificationRequest(
+                identifier: "reminder-\(index)", content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: reminder.time, repeats: true)))
+        }
+    }
+}
+
+extension Notifier: UNUserNotificationCenterDelegate {
+    /// Without this, macOS shows nothing while the app is in front.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions { [.banner, .sound] }
+}

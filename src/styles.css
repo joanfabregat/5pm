@@ -9,7 +9,6 @@
 }
 
 :root {
-  /* Web: use actual colors for background */
   --background: #ffffff;
   --foreground: #171717;
 }
@@ -18,17 +17,6 @@
   :root {
     --background: #171717;
     --foreground: #ededed;
-  }
-}
-
-/* Tauri: use transparent to let native window effects show through */
-:root.tauri {
-  --background: transparent;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root.tauri {
-    --background: transparent;
   }
 }
 
@@ -54,8 +42,6 @@ body {
   height: 100%;
   min-height: 100vh;
   position: relative;
-  /* Desktop: account for title bar overlay */
-  padding-top: env(titlebar-area-height, 0px);
 }
 
 

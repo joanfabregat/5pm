@@ -1,0 +1,103 @@
+import FivePMCore
+import SwiftUI
+import WidgetKit
+
+struct CountdownProvider: TimelineProvider {
+    /// Always "07:19" left, whatever the time and the settings.
+    func placeholder(in context: Context) -> CountdownEntry {
+        let target = TargetTime()
+        return CountdownEntry(date: target.next(after: .now).addingTimeInterval(-(7 * 60 + 19) * 60), target: target)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (CountdownEntry) -> Void) {
+        completion(current)
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<CountdownEntry>) -> Void) {
+        // Three hours of entries, reloaded after two: a late reload then never shows a stale value.
+        completion(Timeline(entries: current.timeline(minutes: 180), policy: .after(.now + 120 * 60)))
+    }
+
+    private var current: CountdownEntry {
+        CountdownEntry(
+            date: .now, target: SettingsStore.target(), dayStart: SettingsStore.dayStart(),
+            countsOvertime: SettingsStore.countsOvertime())
+    }
+}
+
+/// Each design draws its content and the background that the system may remove.
+@MainActor
+private func configuration(
+    kind: String, name: LocalizedStringKey, description: LocalizedStringKey, families: [WidgetFamily],
+    @ViewBuilder content: @escaping (CountdownEntry) -> some View,
+    @ViewBuilder background: @escaping (CountdownEntry) -> some View
+) -> some WidgetConfiguration {
+    StaticConfiguration(kind: kind, provider: CountdownProvider()) { entry in
+        content(entry)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(entry.countdown.label) \(entry.countdown.caption)")
+            .containerBackground(for: .widget) { background(entry) }
+    }
+    .configurationDisplayName(name)
+    .description(description)
+    .supportedFamilies(families)
+    .contentMarginsDisabled()
+}
+
+struct CountdownWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "CountdownWidget", name: "Countdown", description: "Just the time left.",
+            families: [.systemSmall, .systemMedium]
+        ) { CountdownView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+struct SunsetWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "SunsetWidget", name: "Sunset", description: "The sun goes down as your day ends.",
+            families: [.systemSmall, .systemMedium]
+        ) { SunsetView(entry: $0) } background: { SunsetScene(entry: $0) }
+    }
+}
+
+struct DialWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "DialWidget", name: "Timer Dial", description: "The time left as a slice of the clock.",
+            families: [.systemSmall]
+        ) { DialView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+struct HourDotsWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "HourDotsWidget", name: "Hour Dots", description: "One dot for each hour left.",
+            families: [.systemSmall, .systemMedium]
+        ) { HourDotsView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+struct SunPathWidget: Widget {
+    var body: some WidgetConfiguration {
+        configuration(
+            kind: "SunPathWidget", name: "Sun Path", description: "Where you are between start and finish.",
+            families: [.systemSmall, .systemMedium]
+        ) { SunPathView(entry: $0) } background: { _ in PlainBackground() }
+    }
+}
+
+@main
+struct FivePMWidgets: WidgetBundle {
+    init() { SpaceGrotesk.register() }
+
+    var body: some Widget {
+        SunsetWidget()
+        SunPathWidget()
+        DialWidget()
+        HourDotsWidget()
+        CountdownWidget()
+    }
+}

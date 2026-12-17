@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Apple's grid: an 824 px tile centred on a 1024 px canvas. scripts/icon.sh makes AppIcon.icns from this. -->
+  <g transform="translate(100 100) scale(6.8667)">
+    <rect width="120" height="120" rx="27" fill="#FF8A5B"/>
+    <path d="M60 22v8M27 36l6 6M93 36l-6 6M13 66h8M99 66h8" stroke="#FFE3A3" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="60" cy="72" r="30" fill="#FFE3A3"/>
+    <path d="M44 59q5 5 10 0M66 59q5 5 10 0M55 66q5 5 10 0" fill="none" stroke="#7A3B69" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="42" cy="67" r="3.5" fill="#FFB38A"/>
+    <circle cx="78" cy="67" r="3.5" fill="#FFB38A"/>
+    <path d="M0 78H120V93A27 27 0 0 1 93 120H27A27 27 0 0 1 0 93Z" fill="#7A3B69"/>
+    <path d="M42 89h36M49 99h22" stroke="#FFE3A3" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>
