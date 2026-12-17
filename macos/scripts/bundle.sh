@@ -56,4 +56,6 @@ sign=(codesign --force --sign "$SIGN_IDENTITY")
 "${sign[@]}" --entitlements Resources/Widget.entitlements "$WIDGET"
 "${sign[@]}" --entitlements Resources/App.entitlements "$APP"
 codesign --verify --deep --strict "$APP"
+# macOS keeps the replaced build's widget process running, and would ask it which widgets exist.
+pkill -f "^$PWD/$WIDGET/" || true
 echo "Built $PWD/$APP"
