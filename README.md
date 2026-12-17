@@ -1,6 +1,6 @@
 <div align="center">
   <img src="assets/icon.png" alt="" width="128">
-  <h1>5pm</h1>
+  <h1>5pm: Workday Countdown</h1>
   <p>A tiny Mac app that counts down to the end of your day.</p>
 
   [![Release](https://img.shields.io/github/v/release/joanfabregat/5pm?color=FF8A5B)](https://github.com/joanfabregat/5pm/releases/latest)
@@ -42,6 +42,8 @@ The Mac app is in [`macos`](macos), written in Swift with SwiftUI, AppKit and Wi
 macos/scripts/test.sh      # Run the tests
 macos/scripts/bundle.sh    # Build macos/build/5pm.app
 ```
+
+The app runs in the App Sandbox. `EDITION=store macos/scripts/bundle.sh` builds the App Store edition, which is the same app without its own updater.
 
 | Folder | Contents |
 |---|---|

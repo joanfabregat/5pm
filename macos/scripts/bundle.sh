@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds macos/build/5pm.app, or with EDITION=store macos/build/store/5pm.app: sandboxed and without Sparkle.
+# Builds macos/build/5pm.app, or with EDITION=store macos/build/store/5pm.app for the App Store, without Sparkle.
 #   VERSION=1.5.0 BUILD=10500 ARCHS="arm64 x86_64" SIGN_IDENTITY="Developer ID Application: ..." scripts/bundle.sh
 # Without SIGN_IDENTITY the app gets an ad hoc signature, for local use only.
 # SPARKLE_PUBLIC_KEY, the EdDSA key that verifies updates, is optional: without it the app has no updater.
@@ -14,15 +14,15 @@ ARCHS="${ARCHS:-arm64 x86_64}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 EDITION="${EDITION:-github}"
 case "$EDITION" in
-    github) APP="build/5pm.app" SCRATCH=".build" ENTITLEMENTS="Resources/App.entitlements" traits=() ;;
+    github) APP="build/5pm.app" SCRATCH=".build" traits=() ;;
     # A scratch path of its own, so that going from one edition to the other does not build everything again.
     store)
-        APP="build/store/5pm.app" SCRATCH=".build/store" ENTITLEMENTS="Resources/AppStore.entitlements"
-        traits=(--disable-default-traits) ;;
+        APP="build/store/5pm.app" SCRATCH=".build/store" traits=(--disable-default-traits) ;;
     *) echo "EDITION must be github or store" >&2; exit 1 ;;
 esac
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
 WIDGET="$APP/Contents/PlugIns/FivePMWidget.appex"
+ENTITLEMENTS="build/App.entitlements"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/"{MacOS,Resources} "$WIDGET/Contents/"{MacOS,Resources}
@@ -43,10 +43,12 @@ lipo -create "${app_bins[@]}" -output "$APP/Contents/MacOS/FivePM"
 lipo -create "${widget_bins[@]}" -output "$WIDGET/Contents/MacOS/FivePMWidget"
 
 if [[ "$EDITION" == github ]]; then
-    # The app is not sandboxed, so Sparkle does not need its XPC services. Headers are for building only.
+    # In the sandbox, Sparkle installs updates through its Installer service. The app may use the network, so
+    # the Downloader service is not needed. Headers are for building only.
     mkdir "$APP/Contents/Frameworks"
     ditto "$bin/Sparkle.framework" "$SPARKLE"
-    rm -rf "$SPARKLE/"{,Versions/B/}{XPCServices,Headers,PrivateHeaders,Modules}
+    rm -rf "$SPARKLE/"{,Versions/B/}{Headers,PrivateHeaders,Modules}
+    rm -rf "$SPARKLE/Versions/B/XPCServices/Downloader.xpc"
 fi
 
 cp Resources/AppIcon.icns Resources/SpaceGrotesk.woff2 "$APP/Contents/Resources/"
@@ -58,12 +60,21 @@ for plist in "$APP/Contents/Info.plist" "$WIDGET/Contents/Info.plist"; do
     plutil -replace CFBundleShortVersionString -string "$VERSION" "$plist"
     plutil -replace CFBundleVersion -string "$BUILD" "$plist"
 done
+cp Resources/App.entitlements "$ENTITLEMENTS"
 if [[ "$EDITION" == store ]]; then
-    for key in SUFeedURL SUEnableAutomaticChecks SUAllowsAutomaticUpdates; do
+    for key in SUEnableInstallerLauncherService SUFeedURL SUEnableAutomaticChecks SUAllowsAutomaticUpdates; do
         plutil -remove "$key" "$APP/Contents/Info.plist"
     done
-elif [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
-    plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
+else
+    # Sandbox exceptions: for Sparkle's installer, which runs outside, and to import the settings of 1.x.
+    id="$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")"
+    plutil -insert 'com\.apple\.security\.temporary-exception\.mach-lookup\.global-name' \
+        -json "[\"$id-spks\", \"$id-spki\"]" "$ENTITLEMENTS"
+    plutil -insert 'com\.apple\.security\.temporary-exception\.files\.home-relative-path\.read-only' \
+        -json '["/Library/Application Support/com.5pm.desktop/"]' "$ENTITLEMENTS"
+    if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
+        plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
+    fi
 fi
 
 # Sign from the inside out. Ad hoc builds go without the hardened runtime: its library validation
@@ -71,6 +82,7 @@ fi
 sign=(codesign --force --sign "$SIGN_IDENTITY")
 [[ "$SIGN_IDENTITY" == "-" ]] || sign+=(--options runtime --timestamp)
 if [[ "$EDITION" == github ]]; then
+    "${sign[@]}" "$SPARKLE/Versions/B/XPCServices/Installer.xpc"
     "${sign[@]}" "$SPARKLE/Versions/B/Autoupdate"
     "${sign[@]}" "$SPARKLE/Versions/B/Updater.app"
     "${sign[@]}" "$SPARKLE"

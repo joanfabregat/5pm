@@ -1,7 +1,8 @@
 import AppKit
 import FivePMCore
 
-/// The settings file of the Tauri version (1.x). It is only ever read.
+/// The settings file of the Tauri version (1.x). It is only ever read, and not by the App Store edition: 1.x
+/// was never there, and the sandbox keeps the file out of reach.
 struct LegacySettings: Decodable {
     /// In physical pixels, from the top left of the primary screen.
     struct WindowState: Decodable {
@@ -17,12 +18,18 @@ struct LegacySettings: Decodable {
     let alwaysOnTop: Bool?
     let windowState: WindowState?
 
+    /// In the real home folder. In the sandbox, the usual functions return the app's own.
+    static var file: URL? {
+        guard let home = getpwuid(getuid())?.pointee.pw_dir else { return nil }
+        return URL(filePath: String(cString: home))
+            .appending(path: "Library/Application Support/com.5pm.desktop/settings.json")
+    }
+
     static func importOnFirstLaunch() {
         let defaults = SettingsStore.sharedDefaults
         guard !defaults.bool(forKey: "importedLegacySettings") else { return }
         defaults.set(true, forKey: "importedLegacySettings")
-        let file = URL.applicationSupportDirectory.appending(path: "com.5pm.desktop/settings.json")
-        guard let data = try? Data(contentsOf: file),
+        guard let file, let data = try? Data(contentsOf: file),
             let legacy = try? JSONDecoder().decode(LegacySettings.self, from: data)
         else { return }
         legacy.store(
