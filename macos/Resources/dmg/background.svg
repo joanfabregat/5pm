@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="500" viewBox="0 0 720 500">
+  <!-- The installer window: 5pm at (190, 215) and Applications at (530, 215), each 160 px. Finder writes their
+       names below in black or white, so the sky there is a tone on which both can be read. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34387C"/>
+      <stop offset=".38" stop-color="#7C5592"/>
+      <stop offset=".72" stop-color="#AC637D"/>
+      <stop offset=".84" stop-color="#C8705F"/>
+      <stop offset="1" stop-color="#FF8A5B"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#FFB38A" stop-opacity=".75"/><stop offset="1" stop-color="#FF8A5B" stop-opacity="0"/></radialGradient>
+    <clipPath id="above"><rect width="720" height="412"/></clipPath>
+  </defs>
+  <rect width="720" height="412" fill="url(#sky)"/>
+  <g clip-path="url(#above)">
+    <ellipse cx="360" cy="412" rx="330" ry="120" fill="url(#glow)"/>
+    <g transform="translate(360 396)">
+      <path d="M0-84v-14M-52-64l-10-10M52-64l10-10" stroke="#FFE3A3" stroke-width="7" stroke-linecap="round"/>
+      <circle r="62" fill="#FFE3A3"/>
+      <path d="M-30-22q9 9 18 0M12-22q9 9 18 0M-9-8q9 9 18 0" fill="none" stroke="#7A3B69" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="-37" cy="-7" r="6" fill="#FFB38A"/><circle cx="37" cy="-7" r="6" fill="#FFB38A"/>
+    </g>
+  </g>
+  <rect y="412" width="720" height="88" fill="#7A3B69"/>
+  <path d="M314 433h92M332 452h56" stroke="#FFE3A3" stroke-width="7" stroke-linecap="round"/>
+  <path d="M96 436h44M128 455h26M566 440h52M590 457h24" stroke="#FFE3A3" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"/>
+  <path d="M292 214Q360 142 424 203" fill="none" stroke="#FFE3A3" stroke-width="6" stroke-linecap="round" stroke-dasharray="0 14"/>
+  <path d="M410 211l18-3-1-19" fill="none" stroke="#FFE3A3" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="360" y="66" text-anchor="middle" font-family="Space Grotesk" font-weight="700" font-size="27" fill="#FFF">Drag 5pm to Applications</text>
+  <text x="360" y="92" text-anchor="middle" font-family="Space Grotesk" font-weight="500" font-size="15" fill="#FFF" fill-opacity=".75">Then start counting down</text>
+</svg>

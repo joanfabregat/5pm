@@ -20,7 +20,7 @@ export VERSION BUILD SIGN_IDENTITY SPARKLE_PUBLIC_KEY
 APP="build/5pm.app"
 OUT="build/release"
 DMG="$OUT/5pm_$VERSION.dmg"
-ARCHIVE="$OUT/5pm.app.tar.gz"
+ARCHIVE="$OUT/update-from-1.x.app.tar.gz"
 URL="https://github.com/joanfabregat/5pm/releases/download/v$VERSION"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -46,10 +46,7 @@ ditto -c -k --keepParent "$APP" "$WORK/5pm.zip"
 notarize "$WORK/5pm.zip" "$APP"
 
 # The disk image, for new downloads and for updates from 2.0 on.
-mkdir "$WORK/dmg"
-ditto "$APP" "$WORK/dmg/5pm.app"
-ln -s /Applications "$WORK/dmg/Applications"
-hdiutil create -quiet -volname 5pm -srcfolder "$WORK/dmg" -fs HFS+ -format UDZO "$DMG"
+scripts/dmg.sh "$APP" "$DMG"
 codesign --sign "$SIGN_IDENTITY" --timestamp "$DMG"
 notarize "$DMG" "$DMG"
 
