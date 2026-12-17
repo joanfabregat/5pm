@@ -7,6 +7,8 @@
     <key>CFBundleDisplayName</key><string>5pm</string>
     <key>CFBundleExecutable</key><string>FivePM</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleShortVersionString</key><string>0.0.0</string>

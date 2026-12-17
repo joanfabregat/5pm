@@ -1,3 +1,4 @@
+#if Updater
 import Sparkle
 
 /// Checks for updates quietly and leaves the installation to Sparkle's own windows.
@@ -59,3 +60,21 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
         }
     }
 }
+#else
+import Combine
+
+/// The App Store installs updates itself.
+@MainActor
+final class Updater: ObservableObject {
+    enum Status { case idle, checking, upToDate, failed }
+
+    let status = Status.idle
+    let availableVersion: String? = nil
+    let isEnabled = false
+
+    func start() {}
+    func check(showsResult: Bool) {}
+    func installUpdate() {}
+    func dismissUpdate() {}
+}
+#endif
