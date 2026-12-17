@@ -20,5 +20,6 @@ let package = Package(
         ),
         .testTarget(name: "FivePMCoreTests", dependencies: ["FivePMCore"]),
         .testTarget(name: "FivePMTests", dependencies: ["FivePM"]),
+        .testTarget(name: "FivePMWidgetTests", dependencies: ["FivePMWidget"]),
     ]
 )
