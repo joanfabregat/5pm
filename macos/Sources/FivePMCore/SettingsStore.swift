@@ -11,7 +11,23 @@ public enum AppMode: String, CaseIterable, Sendable {
 
 /// What the menu bar timer shows next to the time.
 public enum MenuBarIcon: String, CaseIterable, Sendable {
-    case sun, clock, hourglass, cup, door, none
+    case sun
+    /// A sun that goes down during the day, and a moon outside it.
+    case day
+    /// A pie that empties during the day.
+    case pie
+    case clock, hourglass, cup, door, none
+}
+
+/// How the menu bar timer writes the time.
+public enum MenuBarTime: String, CaseIterable, Sendable {
+    /// "07:19"
+    case digits
+    /// "7h 19m"
+    case units
+    /// "7h", and minutes in the last hour.
+    case short
+    case hidden
 }
 
 /// Settings shared by the app and its widget through the app group.
@@ -49,6 +65,9 @@ public final class SettingsStore: ObservableObject {
     @Published public var menuBarIcon: MenuBarIcon {
         didSet { defaults.set(menuBarIcon.rawValue, forKey: "menuBarIcon") }
     }
+    @Published public var menuBarTime: MenuBarTime {
+        didSet { defaults.set(menuBarTime.rawValue, forKey: "menuBarTime") }
+    }
     /// Whether the menu bar timer turns orange in the last hour and red in overtime.
     @Published public var menuBarColors: Bool {
         didSet { defaults.set(menuBarColors, forKey: "menuBarColors") }
@@ -57,6 +76,24 @@ public final class SettingsStore: ObservableObject {
     /// How much of the glass shows through the window, from 0 to 1.
     @Published public var transparency: Double {
         didSet { defaults.set(transparency, forKey: "transparency") }
+    }
+
+    /// Whether weekends go without notifications and with a dimmed menu bar timer.
+    @Published public var workingDaysOnly: Bool {
+        didSet { defaults.set(workingDaysOnly, forKey: "workingDaysOnly") }
+    }
+    @Published public var notifiesAtTarget: Bool {
+        didSet { defaults.set(notifiesAtTarget, forKey: "notifiesAtTarget") }
+    }
+    /// How long before the target to send a warning, or 0 for none.
+    @Published public var warningMinutes: Int {
+        didSet { defaults.set(warningMinutes, forKey: "warningMinutes") }
+    }
+
+    public var reminders: [Reminder] {
+        var minutes = notifiesAtTarget ? [0] : []
+        if warningMinutes > 0 { minutes.append(warningMinutes) }
+        return minutes.flatMap { Reminder.all(for: target, minutesBefore: $0, workingDaysOnly: workingDaysOnly) }
     }
 
     public var showsMenuBarTimer: Bool { mode == .menuBar || showInMenuBar }
@@ -73,7 +110,11 @@ public final class SettingsStore: ObservableObject {
         mode = defaults.string(forKey: "mode").flatMap(AppMode.init) ?? .window
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
         menuBarIcon = defaults.string(forKey: "menuBarIcon").flatMap(MenuBarIcon.init) ?? .sun
+        menuBarTime = defaults.string(forKey: "menuBarTime").flatMap(MenuBarTime.init) ?? .digits
         menuBarColors = defaults.bool(forKey: "menuBarColors")
+        workingDaysOnly = defaults.bool(forKey: "workingDaysOnly")
+        notifiesAtTarget = defaults.bool(forKey: "notifiesAtTarget")
+        warningMinutes = defaults.integer(forKey: "warningMinutes")
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         // The target's label depends on the Mac's 24-hour time setting.
         localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)

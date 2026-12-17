@@ -53,3 +53,29 @@ private func label(_ date: Date, _ target: TargetTime = TargetTime(), overtime: 
     // A night shift ends on the next day.
     #expect(progress(at(21, 0), TargetTime(hour: 9)) == 0.5)
 }
+
+@Test func writesTheTimeInEachFormat() {
+    func labels(_ date: Date) -> [String] {
+        let countdown = Countdown(to: TargetTime(), from: date, overtime: true, calendar: utc)
+        return MenuBarTime.allCases.map(countdown.label(as:))
+    }
+    #expect(labels(at(9, 41)) == ["07:19", "7h 19m", "7h", ""])
+    #expect(labels(at(16, 18)) == ["00:42", "42m", "42m", ""])
+    #expect(labels(at(17, 0)) == ["00:00", "0m", "0m", ""])
+    #expect(labels(at(18, 5)) == ["\u{2212}01:05", "\u{2212}1h 5m", "\u{2212}1h", ""])
+}
+
+@Test func remindsOnWorkingDays() {
+    var calendar = utc
+    calendar.locale = Locale(identifier: "en_US")  // Weekends are Saturday (7) and Sunday (1).
+    func times(_ target: TargetTime, before: Int, workingDaysOnly: Bool) -> [DateComponents] {
+        Reminder.all(for: target, minutesBefore: before, workingDaysOnly: workingDaysOnly, calendar: calendar)
+            .map(\.time)
+    }
+    #expect(times(TargetTime(), before: 0, workingDaysOnly: false) == [DateComponents(hour: 17, minute: 0)])
+    #expect(times(TargetTime(), before: 15, workingDaysOnly: true)
+        == (2...6).map { DateComponents(hour: 16, minute: 45, weekday: $0) })
+    // The warning for Monday at midnight comes on Sunday.
+    #expect(times(TargetTime(hour: 0), before: 15, workingDaysOnly: true)
+        == (1...5).map { DateComponents(hour: 23, minute: 45, weekday: $0) })
+}

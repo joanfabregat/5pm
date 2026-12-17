@@ -4,19 +4,38 @@ import SwiftUI
 
 /// A standard settings window: it fits its content, and changes apply at once.
 final class SettingsWindow: NSWindow {
-    init(settings: SettingsStore, updater: Updater) {
+    init(settings: SettingsStore, updater: Updater, notifier: Notifier) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        title = "5pm Settings"
         isReleasedWhenClosed = false
         isRestorable = false
-        contentViewController = NSHostingController(rootView: SettingsView(settings: settings, updater: updater))
+        toolbarStyle = .preference
+        let tabs = NSTabViewController()
+        tabs.tabStyle = .toolbar
+        tabs.tabViewItems = [
+            Self.tab("General", "gearshape", GeneralSettings(settings: settings, updater: updater)),
+            Self.tab("Menu Bar", "menubar.rectangle", MenuBarSettings(settings: settings)),
+            Self.tab("Notifications", "bell", NotificationSettings(settings: settings, notifier: notifier)),
+        ]
+        tabs.canPropagateSelectedChildViewControllerTitle = false
+        contentViewController = tabs
+        title = "5pm Settings"
+    }
+
+    private static func tab(_ title: String, _ symbol: String, _ content: some View) -> NSTabViewItem {
+        let controller = NSHostingController(
+            rootView: content.formStyle(.grouped).scrollDisabled(true).frame(width: 360).fixedSize())
+        controller.sizingOptions = .preferredContentSize
+        controller.title = title
+        let item = NSTabViewItem(viewController: controller)
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+        return item
     }
 
     /// Escape closes the window.
     override func cancelOperation(_ sender: Any?) { performClose(sender) }
 }
 
-struct SettingsView: View {
+private struct GeneralSettings: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: Updater
 
@@ -43,32 +62,19 @@ struct SettingsView: View {
                     : "No window and no Dock icon. Click the timer in the menu bar for settings.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if settings.showsMenuBarTimer {
-                Section("Menu bar timer") {
-                    Picker("Icon", selection: $settings.menuBarIcon) {
-                        ForEach(MenuBarIcon.allCases, id: \.self) { icon in
-                            Label {
-                                Text(icon.name)
-                            } icon: {
-                                if let image = icon.image { Image(nsImage: image) }
-                            }
-                        }
-                    }
-                    Toggle(isOn: $settings.menuBarColors) {
-                        Text("Change color")
-                        Text("Orange in the last hour, red in overtime")
-                    }
-                }
-            }
             Section {
                 timePicker(selection: $settings.target) { Text("Target time") }
                 timePicker(selection: $settings.dayStart) {
                     Text("Day starts at")
-                    Text("For the sun in the widgets")
+                    Text("For the sun, moon and pie")
                 }
                 Toggle(isOn: $settings.countsOvertime) {
                     Text("Count overtime")
                     Text("Goes negative after the target, until midnight")
+                }
+                Toggle(isOn: $settings.workingDaysOnly) {
+                    Text("Working days only")
+                    Text("Dimmed menu bar, no notifications at weekends")
                 }
             }
             if updater.isEnabled {
@@ -83,10 +89,6 @@ struct SettingsView: View {
                 }
             }
         }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .frame(width: 360)
-        .fixedSize()
     }
 
     private func timePicker(
@@ -105,6 +107,74 @@ struct SettingsView: View {
         case .checking: "Checking…"
         case .upToDate: "You’re up to date"
         case .failed: "Could not check for updates"
+        }
+    }
+}
+
+private struct MenuBarSettings: View {
+    @ObservedObject var settings: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                // The icon and the time can't both be hidden.
+                Picker("Icon", selection: $settings.menuBarIcon) {
+                    ForEach(MenuBarIcon.allCases.filter { $0 != .none || settings.menuBarTime != .hidden }, id: \.self) {
+                        icon in
+                        Label {
+                            Text(icon.name)
+                        } icon: {
+                            if let image = icon.image() { Image(nsImage: image) }
+                        }
+                    }
+                }
+                Picker("Time", selection: $settings.menuBarTime) {
+                    ForEach(MenuBarTime.allCases.filter { $0 != .hidden || settings.menuBarIcon != .none }, id: \.self) {
+                        Text($0.name)
+                    }
+                }
+                Toggle(isOn: $settings.menuBarColors) {
+                    Text("Change color")
+                    Text("Orange in the last hour, red in overtime")
+                }
+            } footer: {
+                if !settings.showsMenuBarTimer {
+                    Text("Turn on “Also show in menu bar” in General to use these.")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .disabled(!settings.showsMenuBarTimer)
+        }
+    }
+}
+
+private struct NotificationSettings: View {
+    @ObservedObject var settings: SettingsStore
+    @ObservedObject var notifier: Notifier
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Notify at \(settings.target.label)", isOn: $settings.notifiesAtTarget)
+                Picker("Warn before", selection: $settings.warningMinutes) {
+                    Text("Never").tag(0)
+                    ForEach([5, 10, 15, 30, 60], id: \.self) { Text("\($0) minutes") }
+                }
+                if notifier.isBlocked {
+                    LabeledContent {
+                        Button("Open System Settings") {
+                            NSWorkspace.shared.open(
+                                URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
+                        }
+                    } label: {
+                        Text("Not allowed")
+                        Text("Turn on notifications for 5pm")
+                    }
+                }
+            } footer: {
+                Text("Notifications arrive even when 5pm is closed.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }

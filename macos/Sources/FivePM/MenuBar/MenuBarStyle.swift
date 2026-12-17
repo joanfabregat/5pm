@@ -2,18 +2,36 @@ import AppKit
 import FivePMCore
 
 extension NSButton {
-    func show(_ countdown: Countdown, icon: MenuBarIcon, colored: Bool) {
+    /// `dayProgress` is nil outside the day, as in `TargetTime.dayProgress`.
+    func show(
+        _ countdown: Countdown, dayProgress: Double?, icon: MenuBarIcon, time: MenuBarTime, colored: Bool
+    ) {
         let color: NSColor? = !colored ? nil
             : countdown.isOvertime ? .systemRed
             : countdown.totalMinutes < 60 ? .systemOrange : nil
+        let icon = icon.image(dayProgress: countdown.isOvertime ? nil : dayProgress, isOver: countdown.isOvertime)
+        // Something has to show, or the timer could not be clicked.
+        let label = countdown.label(as: icon == nil && time == .hidden ? .digits : time)
         // Without a color, the menu bar picks one that suits the wallpaper.
-        image = color.flatMap { icon.image?.filled(with: $0) } ?? icon.image
-        imagePosition = image == nil ? .noImage : .imageLeading
+        image = color.flatMap { icon?.filled(with: $0) } ?? icon
+        imagePosition = icon == nil ? .noImage : label.isEmpty ? .imageOnly : .imageLeading
         if let color, let font {
             attributedTitle = NSAttributedString(
-                string: countdown.label, attributes: [.font: font, .foregroundColor: color])
+                string: label, attributes: [.font: font, .foregroundColor: color])
         } else {
-            title = countdown.label
+            title = label
+        }
+    }
+}
+
+extension MenuBarTime {
+    /// An example of each format.
+    var name: String {
+        switch self {
+        case .digits: "07:19"
+        case .units: "7h 19m"
+        case .short: "7h or 42m"
+        case .hidden: "Hidden"
         }
     }
 }
@@ -22,6 +40,8 @@ extension MenuBarIcon {
     var name: String {
         switch self {
         case .sun: "Setting Sun"
+        case .day: "Follow the Day"
+        case .pie: "Time Left"
         case .clock: "Clock"
         case .hourglass: "Hourglass"
         case .cup: "Cup"
@@ -30,9 +50,12 @@ extension MenuBarIcon {
         }
     }
 
-    var image: NSImage? {
+    /// The default values give the example shown in Settings.
+    func image(dayProgress: Double? = 0.4, isOver: Bool = false) -> NSImage? {
         switch self {
         case .sun: .settingSun
+        case .day: .day(progress: dayProgress)
+        case .pie: .pie(left: isOver ? 0 : 1 - (dayProgress ?? 0))
         case .clock: symbol("clock")
         case .hourglass: symbol("hourglass")
         case .cup: symbol("cup.and.saucer")
@@ -59,6 +82,62 @@ private extension NSImage {
         image.isTemplate = true
         return image
     }()
+
+    /// The sun on its way down to the horizon, or the moon without `progress`.
+    static func day(progress: Double?) -> NSImage {
+        template { context in
+            let horizon = 3.6
+            let center = CGPoint(x: 9, y: progress.map { 11.4 - 6.4 * $0 } ?? 11)
+            func disc(_ center: CGPoint, _ radius: CGFloat) {
+                context.fillEllipse(in: CGRect(origin: center, size: .zero).insetBy(dx: -radius, dy: -radius))
+            }
+            context.saveGState()
+            context.clip(to: CGRect(x: 0, y: horizon + 1.6, width: 18, height: 18))
+            if progress == nil {
+                disc(center, 4.6)
+                context.setBlendMode(.clear)  // Cut the crescent out of the disc.
+                disc(CGPoint(x: center.x + 2.4, y: center.y + 1.6), 3.9)
+            } else {
+                disc(center, 2.9)
+                for angle in stride(from: 0, to: 2 * Double.pi, by: .pi / 4) {
+                    context.move(to: CGPoint(x: center.x + 4.7 * cos(angle), y: center.y + 4.7 * sin(angle)))
+                    context.addLine(to: CGPoint(x: center.x + 5.6 * cos(angle), y: center.y + 5.6 * sin(angle)))
+                }
+                context.strokePath()
+            }
+            context.restoreGState()
+            context.strokeLineSegments(between: [CGPoint(x: 2, y: horizon), CGPoint(x: 16, y: horizon)])
+        }
+    }
+
+    static func pie(left: Double) -> NSImage {
+        template { context in
+            let center = CGPoint(x: 9, y: 9.7)
+            context.strokeEllipse(in: CGRect(origin: center, size: .zero).insetBy(dx: -6.2, dy: -6.2))
+            guard left > 0 else { return }
+            context.move(to: center)
+            // Like a clock: from the top, the gap grows clockwise.
+            context.addArc(
+                center: center, radius: 4.2, startAngle: .pi / 2, endAngle: .pi / 2 + 2 * .pi * left,
+                clockwise: false)
+            context.fillPath()
+        }
+    }
+
+    private static func template(_ draw: @escaping (CGContext) -> Void) -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            guard let context = NSGraphicsContext.current?.cgContext else { return false }
+            // A layer, so that clearing only affects this drawing.
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            context.setLineWidth(1.4)
+            context.setLineCap(.round)
+            draw(context)
+            context.endTransparencyLayer()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
 
     /// The handler runs at each drawing, so the color follows light and dark mode.
     func filled(with color: NSColor) -> NSImage {

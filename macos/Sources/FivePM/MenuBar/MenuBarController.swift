@@ -67,9 +67,14 @@ final class MenuBarController: NSObject {
     private func refresh() {
         let now = Date()
         let countdown = Countdown(to: settings.target, from: now, overtime: settings.countsOvertime)
-        targetItem.title = countdown.caption
+        targetItem.title = "\(countdown.label) \(countdown.caption)"
         if let button = statusItem?.button {
-            button.show(countdown, icon: settings.menuBarIcon, colored: settings.menuBarColors)
+            let isDayOff = settings.workingDaysOnly && Calendar.current.isDateInWeekend(now)
+            button.show(
+                countdown, dayProgress: settings.target.dayProgress(from: settings.dayStart, at: now),
+                icon: settings.menuBarIcon, time: settings.menuBarTime,
+                colored: settings.menuBarColors && !isDayOff)
+            button.appearsDisabled = isDayOff
         }
         let hours = countdown.hours == 0 ? "" : "\(count(countdown.hours, "hour")) "
         statusItem?.button?.setAccessibilityLabel(

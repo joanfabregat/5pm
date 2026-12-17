@@ -73,6 +73,16 @@ public struct Countdown: Equatable, Sendable {
         String(format: "%@%02d:%02d", isOvertime && totalMinutes > 0 ? "\u{2212}" : "", hours, minutes)
     }
 
+    public func label(as format: MenuBarTime) -> String {
+        let sign = isOvertime && totalMinutes > 0 ? "\u{2212}" : ""
+        return switch format {
+        case .digits: label
+        case .units: hours == 0 ? "\(sign)\(minutes)m" : "\(sign)\(hours)h \(minutes)m"
+        case .short: hours == 0 ? "\(sign)\(minutes)m" : "\(sign)\(hours)h"
+        case .hidden: ""
+        }
+    }
+
     /// "until 5:00 PM", or "since 5:00 PM" in overtime.
     public var caption: String { "\(isOvertime ? "since" : "until") \(target.label)" }
 }
