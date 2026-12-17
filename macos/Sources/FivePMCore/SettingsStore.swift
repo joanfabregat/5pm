@@ -90,6 +90,11 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(warningMinutes, forKey: "warningMinutes") }
     }
 
+    /// Whether the app looks for updates by itself.
+    @Published public var checksForUpdates: Bool {
+        didSet { defaults.set(checksForUpdates, forKey: "checksForUpdates") }
+    }
+
     public var reminders: [Reminder] {
         var minutes = notifiesAtTarget ? [0] : []
         if warningMinutes > 0 { minutes.append(warningMinutes) }
@@ -115,6 +120,7 @@ public final class SettingsStore: ObservableObject {
         workingDaysOnly = defaults.bool(forKey: "workingDaysOnly")
         notifiesAtTarget = defaults.bool(forKey: "notifiesAtTarget")
         warningMinutes = defaults.integer(forKey: "warningMinutes")
+        checksForUpdates = defaults.object(forKey: "checksForUpdates") as? Bool ?? true
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         // The target's label depends on the Mac's 24-hour time setting.
         localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)

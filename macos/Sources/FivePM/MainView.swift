@@ -1,7 +1,7 @@
 import FivePMCore
 import SwiftUI
 
-/// The window's content: the countdown, under the update banner.
+/// The window's content: the countdown, and a button when there is an update.
 struct MainView: View {
     @ObservedObject var settings: SettingsStore
     @ObservedObject var updater: Updater
@@ -11,38 +11,24 @@ struct MainView: View {
         ZStack(alignment: .top) {
             CountdownView(settings: settings, openSettings: openSettings)
             WindowDragArea().frame(height: 40)
-            if let version = updater.availableVersion { updateBanner(version) }
+            if let version = updater.availableVersion {
+                updateButton(version).frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         .background { if #available(macOS 26, *) { Palette.glassScrim.opacity(settings.scrimOpacity) } }
     }
 
-    private func updateBanner(_ version: String) -> some View {
-        HStack(spacing: 8) {
-            Text("v\(version) available")
-                .minimumScaleFactor(0.7)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HoverButton(action: updater.installUpdate) { hovering in
-                bannerLabel("Update", opacity: hovering ? 0.3 : 0.2)
-            }
-            HoverButton(action: updater.dismissUpdate) { hovering in
-                bannerLabel("Later", opacity: hovering ? 0.2 : 0)
-            }
+    private func updateButton(_ version: String) -> some View {
+        HoverButton(action: updater.installUpdate) { hovering in
+            Text("Update")
+                .font(SpaceGrotesk.font(size: 12, weight: 500))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .frame(height: 21)
+                .background(Palette.blue.opacity(hovering ? 0.8 : 1), in: .capsule)
         }
-        .font(SpaceGrotesk.font(size: 12, weight: 400))
-        .lineLimit(1)
-        .foregroundStyle(.white)
-        .padding(.leading, 80)  // Clears the traffic lights.
-        .padding(.trailing, 12)
-        .frame(height: 32)
-        .background(Palette.blue.allowsHitTesting(false))
-    }
-
-    private func bannerLabel(_ title: String, opacity: Double) -> some View {
-        Text(title)
-            .padding(.horizontal, 8)
-            .frame(height: 20)
-            .background(.white.opacity(opacity), in: .rect(cornerRadius: 4))
-            .fixedSize()
+        .help("Update to 5pm \(version)")
+        .padding([.top, .trailing], 9)
     }
 }
 

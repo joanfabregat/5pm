@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         LegacySettings.importOnFirstLaunch()
         return SettingsStore()
     }()
-    private let updater = Updater()
+    private lazy var updater = Updater(settings: settings)
     private var mainWindow: MainWindow?
     private lazy var notifier = Notifier(settings: settings)
     private lazy var settingsWindow = SettingsWindow(settings: settings, updater: updater, notifier: notifier)
@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &subscriptions)
 
         menuBar = MenuBarController(
-            settings: settings,
+            settings: settings, updater: updater,
             openWindow: { [weak self] in self?.showMainWindow(nil) },
             openSettings: { [weak self] in self?.showSettings(nil) })
         settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)

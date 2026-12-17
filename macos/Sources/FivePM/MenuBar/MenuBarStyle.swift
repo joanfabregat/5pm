@@ -1,26 +1,63 @@
 import AppKit
 import FivePMCore
+import SwiftUI
 
 extension NSButton {
     /// `dayProgress` is nil outside the day, as in `TargetTime.dayProgress`.
     func show(
-        _ countdown: Countdown, dayProgress: Double?, icon: MenuBarIcon, time: MenuBarTime, colored: Bool
+        _ countdown: Countdown, dayProgress: Double?, icon: MenuBarIcon, time: MenuBarTime, colored: Bool,
+        hasUpdate: Bool
     ) {
         let color: NSColor? = !colored ? nil
             : countdown.isOvertime ? .systemRed
             : countdown.totalMinutes < 60 ? .systemOrange : nil
-        let icon = icon.image(dayProgress: countdown.isOvertime ? nil : dayProgress, isOver: countdown.isOvertime)
+        var icon = icon.image(dayProgress: countdown.isOvertime ? nil : dayProgress, isOver: countdown.isOvertime)
         // Something has to show, or the timer could not be clicked.
         let label = countdown.label(as: icon == nil && time == .hidden ? .digits : time)
+        if hasUpdate { icon = icon?.withRoomForDot() }
         // Without a color, the menu bar picks one that suits the wallpaper.
-        image = color.flatMap { icon?.filled(with: $0) } ?? icon
-        imagePosition = icon == nil ? .noImage : label.isEmpty ? .imageOnly : .imageLeading
+        image = color.flatMap { icon?.filled(with: $0) } ?? icon ?? (hasUpdate ? .updateDot : nil)
+        showsUpdateDot = hasUpdate && icon != nil
+        imagePosition = image == nil ? .noImage : label.isEmpty ? .imageOnly : .imageLeading
         if let color, let font {
             attributedTitle = NSAttributedString(
                 string: label, attributes: [.font: font, .foregroundColor: color])
         } else {
             title = label
         }
+    }
+}
+
+private extension NSButton {
+    var showsUpdateDot: Bool {
+        get { subviews.contains { $0 is UpdateDot } }
+        set {
+            guard newValue != showsUpdateDot else { return }
+            if newValue {
+                let dot = UpdateDot(frame: bounds)
+                dot.autoresizingMask = [.width, .height]
+                addSubview(dot)
+            } else {
+                subviews.filter { $0 is UpdateDot }.forEach { $0.removeFromSuperview() }
+            }
+        }
+    }
+}
+
+/// A blue dot on the corner of the button's icon. It is a view of its own because the menu bar draws icons in a
+/// single color.
+private final class UpdateDot: NSView {
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let button = superview as? NSButton, let cell = button.cell as? NSButtonCell else { return }
+        let icon = cell.imageRect(forBounds: button.bounds)
+        NSColor(Palette.blue).setFill()
+        NSBezierPath(
+            ovalIn: NSRect(x: icon.maxX - NSImage.dotInset.x, y: icon.minY + NSImage.dotInset.y, width: 0, height: 0)
+                .insetBy(dx: -3, dy: -3)
+        ).fill()
     }
 }
 
@@ -136,6 +173,31 @@ private extension NSImage {
             return true
         }
         image.isTemplate = true
+        return image
+    }
+
+    /// The middle of the dot, from the top right corner.
+    static let dotInset = CGPoint(x: 2.8, y: 3.6)
+
+    /// For timers without an icon.
+    static let updateDot = NSImage(size: NSSize(width: 8, height: 8), flipped: false) { rect in
+        NSColor(Palette.blue).setFill()
+        NSBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
+        return true
+    }
+
+    /// Clears a little more than the dot covers. Narrow icons also get some space on their right for it.
+    func withRoomForDot() -> NSImage {
+        let image = NSImage(size: NSSize(width: max(size.width, 17), height: size.height), flipped: false) { rect in
+            self.draw(in: NSRect(origin: .zero, size: self.size))
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(
+                ovalIn: NSRect(x: rect.maxX - Self.dotInset.x, y: rect.maxY - Self.dotInset.y, width: 0, height: 0)
+                    .insetBy(dx: -4.4, dy: -4.4)
+            ).fill()
+            return true
+        }
+        image.isTemplate = isTemplate
         return image
     }
 

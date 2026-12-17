@@ -68,11 +68,19 @@ private struct GeneralSettings: View {
             if updater.isEnabled {
                 Section {
                     LabeledContent {
-                        Button("Check for Updates") { updater.check(showsResult: true) }
-                            .disabled(updater.status == .checking)
+                        if updater.availableVersion != nil {
+                            Button("Update…", action: updater.installUpdate).buttonStyle(.borderedProminent)
+                        } else {
+                            Button("Check for Updates") { updater.check(showsResult: true) }
+                                .disabled(updater.status == .checking)
+                        }
                     } label: {
                         Text("Version \(Bundle.main.shortVersion)")
                         if let updateStatus { Text(updateStatus) }
+                    }
+                    Toggle(isOn: $settings.checksForUpdates) {
+                        Text("Check for updates automatically")
+                        Text("Once a day, in the background")
                     }
                 }
             }

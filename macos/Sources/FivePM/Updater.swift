@@ -1,17 +1,27 @@
+import Combine
+import FivePMCore
+import Foundation
+
 #if Updater
 import Sparkle
 
-/// Checks for updates quietly and leaves the installation to Sparkle's own windows.
+/// Checks for updates quietly, when the app opens and then daily. The app shows what it finds, and Sparkle's own
+/// windows only open once an update is asked for.
 @MainActor
 final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
     enum Status { case idle, checking, upToDate, failed }
 
     @Published private(set) var status = Status.idle
     @Published private(set) var availableVersion: String?
+    private let settings: SettingsStore
     private var controller: SPUStandardUpdaterController?
     private var showsResult = false
+    private var lastCheck: Date?
+    private var betaFeed: String?
 
     var isEnabled: Bool { controller != nil }
+
+    init(settings: SettingsStore) { self.settings = settings }
 
     /// Does nothing in builds without a public key, which cannot verify updates.
     func start() {
@@ -25,56 +35,94 @@ final class Updater: NSObject, ObservableObject, SPUUpdaterDelegate {
         self.controller = controller
         Task {
             try? await Task.sleep(for: .seconds(3))
-            check(showsResult: false)
+            while true {
+                // A failed check does not count, so it runs again within the hour.
+                let isDue = lastCheck.map { $0.timeIntervalSinceNow < -24 * 3600 } ?? true
+                if settings.checksForUpdates, isDue { check(showsResult: false) }
+                try? await Task.sleep(for: .seconds(3600))
+            }
         }
     }
 
     func check(showsResult: Bool) {
-        guard let updater = controller?.updater, !updater.sessionInProgress else { return }
+        guard let updater = controller?.updater, status != .checking, !updater.sessionInProgress else { return }
         self.showsResult = showsResult
         status = .checking
-        updater.checkForUpdateInformation()
+        Task {
+            if Bundle.main.shortVersion.contains("-") { betaFeed = await ReleaseFeed.newest() ?? betaFeed }
+            updater.checkForUpdateInformation()
+        }
     }
 
-    func installUpdate() {
-        availableVersion = nil
-        controller?.updater.checkForUpdates()
-    }
+    func installUpdate() { controller?.updater.checkForUpdates() }
 
-    func dismissUpdate() { availableVersion = nil }
+    /// The feed in Info.plist is that of the latest full release. Betas also look at the betas.
+    func feedURLString(for updater: SPUUpdater) -> String? { betaFeed }
 
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
-        if status == .checking { availableVersion = item.displayVersionString }
+        availableVersion = item.displayVersionString
+    }
+
+    func updaterDidNotFindUpdate(_ updater: SPUUpdater, error: any Error) { availableVersion = nil }
+
+    func updater(
+        _ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate item: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        if choice == .skip { availableVersion = nil }
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: (any Error)?) {
         guard updateCheck == .updateInformation else { return }
-        guard showsResult, let error = error as NSError? else {
+        let error = error as NSError?
+        let isUpToDate = error?.code == Int(SUError.noUpdateError.rawValue)
+        if error == nil || isUpToDate { lastCheck = .now }
+        guard showsResult, error != nil else {
             status = .idle
             return
         }
-        status = error.code == Int(SUError.noUpdateError.rawValue) ? .upToDate : .failed
+        status = isUpToDate ? .upToDate : .failed
         Task {
             try? await Task.sleep(for: .seconds(3))
             if status != .checking { status = .idle }
         }
     }
 }
-#else
-import Combine
 
+/// Finds the update feed of the newest release, betas included: GitHub's "latest" address leaves those out.
+struct ReleaseFeed: Decodable {
+    struct Asset: Decodable {
+        let name: String
+        let browser_download_url: String
+    }
+    let assets: [Asset]
+
+    static func newest() async -> String? {
+        let url = URL(string: "https://api.github.com/repos/joanfabregat/5pm/releases?per_page=10")!
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
+        return newest(in: data)
+    }
+
+    /// GitHub lists the newest release first.
+    static func newest(in data: Data) -> String? {
+        let releases = try? JSONDecoder().decode([ReleaseFeed].self, from: data)
+        return releases?.lazy.flatMap(\.assets).first { $0.name == "appcast.xml" }?.browser_download_url
+    }
+}
+#else
 /// The App Store installs updates itself.
 @MainActor
 final class Updater: ObservableObject {
     enum Status { case idle, checking, upToDate, failed }
 
     let status = Status.idle
-    let availableVersion: String? = nil
+    @Published private(set) var availableVersion: String?
     let isEnabled = false
 
+    init(settings: SettingsStore) {}
     func start() {}
     func check(showsResult: Bool) {}
     func installUpdate() {}
-    func dismissUpdate() {}
 }
 #endif
