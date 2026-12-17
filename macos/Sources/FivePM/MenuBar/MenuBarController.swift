@@ -12,8 +12,6 @@ final class MenuBarController: NSObject {
     private lazy var openItem = item("Open 5pm", #selector(open))
     private lazy var hideItem = item("Hide from Menu Bar", #selector(hideFromMenuBar))
     private lazy var menu = makeMenu()
-    private var target: TargetTime
-    private var countsOvertime: Bool
     private var settingsChanges: AnyCancellable?
 
     // These only exist while the item is shown.
@@ -25,29 +23,21 @@ final class MenuBarController: NSObject {
         self.settings = settings
         self.openWindow = openWindow
         self.openSettings = openSettings
-        target = settings.target
-        countsOvertime = settings.countsOvertime
         super.init()
-        // Use the published values: the store's own properties still hold the old ones at this point.
-        settingsChanges = settings.$mode
-            .combineLatest(settings.$showInMenuBar, settings.$target, settings.$countsOvertime)
-            .sink { [weak self] mode, showInMenuBar, target, countsOvertime in
-                guard let self else { return }
-                self.target = target
-                self.countsOvertime = countsOvertime
-                openItem.isHidden = mode == .menuBar
-                hideItem.isHidden = mode == .menuBar
-                mode == .menuBar || showInMenuBar ? show() : hide()
-            }
+        update()
+        // This fires before the values change, so wait until they have.
+        settingsChanges = settings.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in
+            self?.update()
+        }
     }
+
+    private func update() { settings.showsMenuBarTimer ? show() : hide() }
 
     private func show() {
         if statusItem == nil {
             let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
             item.button?.font = .monospacedDigitSystemFont(
                 ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
-            item.button?.image = .settingSun
-            item.button?.imagePosition = .imageLeading
             item.menu = menu
             statusItem = item
 
@@ -60,6 +50,8 @@ final class MenuBarController: NSObject {
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in self?.refresh() }
         }
+        openItem.isHidden = settings.mode == .menuBar
+        hideItem.isHidden = settings.mode == .menuBar
         refresh()
     }
 
@@ -74,9 +66,11 @@ final class MenuBarController: NSObject {
     /// Shows the current value and schedules the next refresh for when it changes.
     private func refresh() {
         let now = Date()
-        let countdown = Countdown(to: target, from: now, overtime: countsOvertime)
+        let countdown = Countdown(to: settings.target, from: now, overtime: settings.countsOvertime)
         targetItem.title = countdown.caption
-        statusItem?.button?.title = countdown.label
+        if let button = statusItem?.button {
+            button.show(countdown, icon: settings.menuBarIcon, colored: settings.menuBarColors)
+        }
         let hours = countdown.hours == 0 ? "" : "\(count(countdown.hours, "hour")) "
         statusItem?.button?.setAccessibilityLabel(
             "\(hours)\(count(countdown.minutes, "minute")) \(countdown.caption)")
@@ -118,18 +112,4 @@ final class MenuBarController: NSObject {
     @objc private func showSettings() { openSettings() }
 
     @objc private func hideFromMenuBar() { settings.showInMenuBar = false }
-}
-
-private extension NSImage {
-    /// The app icon's sun, reduced to lines. It is drawn above the middle, level with the menu bar's digits.
-    static let settingSun: NSImage = {
-        let svg = """
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none" \
-            stroke="#000" stroke-width="1.6" stroke-linecap="round">\
-            <path transform="translate(1.08 0.24) scale(0.88)" d="M4.5 12a4.5 4.5 0 0 1 9 0M1.5 12h15M5.5 15h7M9 3.2v1.6M3.4 6.4l1.1 1.1M14.6 6.4l-1.1 1.1"/></svg>
-            """
-        let image = NSImage(data: Data(svg.utf8))!
-        image.isTemplate = true
-        return image
-    }()
 }

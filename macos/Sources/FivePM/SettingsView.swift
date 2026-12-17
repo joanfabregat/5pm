@@ -29,6 +29,7 @@ struct SettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .frame(maxWidth: .infinity)
                 if settings.mode == .window {
                     Toggle("Also show in menu bar", isOn: $settings.showInMenuBar)
                     Toggle("Keep window on top", isOn: $settings.alwaysOnTop)
@@ -41,6 +42,23 @@ struct SettingsView: View {
                     ? "Close the window at any time, and click the Dock icon to bring it back."
                     : "No window and no Dock icon. Click the timer in the menu bar for settings.")
                     .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if settings.showsMenuBarTimer {
+                Section("Menu bar timer") {
+                    Picker("Icon", selection: $settings.menuBarIcon) {
+                        ForEach(MenuBarIcon.allCases, id: \.self) { icon in
+                            Label {
+                                Text(icon.name)
+                            } icon: {
+                                if let image = icon.image { Image(nsImage: image) }
+                            }
+                        }
+                    }
+                    Toggle(isOn: $settings.menuBarColors) {
+                        Text("Change color")
+                        Text("Orange in the last hour, red in overtime")
+                    }
+                }
             }
             Section {
                 timePicker(selection: $settings.target) { Text("Target time") }

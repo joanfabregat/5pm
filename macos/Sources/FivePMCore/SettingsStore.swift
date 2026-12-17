@@ -9,6 +9,11 @@ public enum AppMode: String, CaseIterable, Sendable {
     case menuBar
 }
 
+/// What the menu bar timer shows next to the time.
+public enum MenuBarIcon: String, CaseIterable, Sendable {
+    case sun, clock, hourglass, cup, door, none
+}
+
 /// Settings shared by the app and its widget through the app group.
 @MainActor
 public final class SettingsStore: ObservableObject {
@@ -41,11 +46,20 @@ public final class SettingsStore: ObservableObject {
     @Published public var showInMenuBar: Bool {
         didSet { defaults.set(showInMenuBar, forKey: "showInMenuBar") }
     }
+    @Published public var menuBarIcon: MenuBarIcon {
+        didSet { defaults.set(menuBarIcon.rawValue, forKey: "menuBarIcon") }
+    }
+    /// Whether the menu bar timer turns orange in the last hour and red in overtime.
+    @Published public var menuBarColors: Bool {
+        didSet { defaults.set(menuBarColors, forKey: "menuBarColors") }
+    }
 
     /// How much of the glass shows through the window, from 0 to 1.
     @Published public var transparency: Double {
         didSet { defaults.set(transparency, forKey: "transparency") }
     }
+
+    public var showsMenuBarTimer: Bool { mode == .menuBar || showInMenuBar }
 
     public let defaults: UserDefaults
     private var localeChanges: AnyCancellable?
@@ -58,6 +72,8 @@ public final class SettingsStore: ObservableObject {
         alwaysOnTop = defaults.bool(forKey: "alwaysOnTop")
         mode = defaults.string(forKey: "mode").flatMap(AppMode.init) ?? .window
         showInMenuBar = defaults.bool(forKey: "showInMenuBar")
+        menuBarIcon = defaults.string(forKey: "menuBarIcon").flatMap(MenuBarIcon.init) ?? .sun
+        menuBarColors = defaults.bool(forKey: "menuBarColors")
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         // The target's label depends on the Mac's 24-hour time setting.
         localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
