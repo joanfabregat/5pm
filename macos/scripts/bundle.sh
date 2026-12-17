@@ -21,8 +21,12 @@ mkdir -p "$APP/Contents/"{MacOS,Resources,Frameworks} "$WIDGET/Contents/"{MacOS,
 
 # One scratch path per architecture: SwiftPM otherwise overwrites the products.
 app_bins=() widget_bins=()
+# SwiftPM records the oldest supported macOS as the SDK, and macOS keeps the older look for such apps.
+# Liquid Glass needs the real one.
+sdk="$(xcrun --sdk macosx --show-sdk-version)"
 for arch in $ARCHS; do
-    flags=(-c release --arch "$arch" --scratch-path ".build/$arch")
+    flags=(-c release --arch "$arch" --scratch-path ".build/$arch"
+        -Xlinker -platform_version -Xlinker macos -Xlinker 14.0 -Xlinker "$sdk")
     swift build "${flags[@]}"
     bin="$(swift build "${flags[@]}" --show-bin-path)"
     app_bins+=("$bin/FivePM") widget_bins+=("$bin/FivePMWidget")
