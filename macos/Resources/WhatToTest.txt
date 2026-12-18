@@ -1,0 +1,9 @@
+5pm counts down to the end of your workday.
+
+Please try:
+- Setting your end time and working days in Settings, and checking the countdown in the menu bar and the window.
+- The menu bar menu, with the sun crossing your day.
+- Adding the 5pm widgets to your desktop.
+- Letting it run past your end time, to see the overtime and the end-of-day notification.
+
+Anything that looks wrong, confusing or ugly is worth reporting: take a screenshot in TestFlight to send it.

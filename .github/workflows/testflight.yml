@@ -1,6 +1,8 @@
 name: TestFlight
 
 # Sends each version tag to App Store Connect, as a TestFlight build: the App Store is the only way 5pm ships.
+# Once Apple has processed it, the build goes to the external groups, such as the public beta, through Beta App
+# Review. The note testers see is macos/Resources/WhatToTest.txt.
 # Nothing is submitted for review: that stays a decision made by hand in App Store Connect. It can also be
 # started by hand, to try it out.
 on:
@@ -21,7 +23,7 @@ concurrency: testflight
 jobs:
   upload:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 100
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
@@ -62,6 +64,8 @@ jobs:
           trap 'rm -f "$ASC_KEY"' EXIT
           printf '%s\n' "$ASC_KEY_P8" >"$ASC_KEY"
           macos/scripts/store.sh
+          # Then to the public beta and the other external groups.
+          VERSION="${version%%-*}" macos/scripts/testflight.sh
 
       - name: Remove the certificates
         if: always()
