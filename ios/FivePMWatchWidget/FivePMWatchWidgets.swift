@@ -3,13 +3,15 @@ import FivePMWidgetUI
 import SwiftUI
 import WidgetKit
 
-/// The complications: the countdown in the large and one-line places, and the dial in the round and corner ones.
+/// The complications: the countdown and the sun path in the large place, the countdown in one line, and the dial
+/// in the round and corner places.
 @main
 struct FivePMWatchWidgets: WidgetBundle {
     init() { SpaceGrotesk.register() }
 
     var body: some Widget {
         CountdownWidget()
+        SunPathWidget()
         DialWidget()
     }
 }

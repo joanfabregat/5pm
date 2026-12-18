@@ -124,6 +124,14 @@ struct SunPathView: View {
     private let theme = Theme()
 
     var body: some View {
+        #if os(watchOS)
+        // The large place on a watch face.
+        HStack(spacing: 8) {
+            TimeLeft(entry: entry, size: 30, subtitleSize: 13).layoutPriority(1)
+            SunArc(entry: entry, sun: 11).frame(minWidth: 56, maxHeight: 42)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        #else
         GeometryReader { geometry in
             if geometry.size.width > geometry.size.height * 1.5 {
                 HStack(spacing: 16) {
@@ -151,6 +159,7 @@ struct SunPathView: View {
             }
         }
         .padding(18)
+        #endif
     }
 }
 
