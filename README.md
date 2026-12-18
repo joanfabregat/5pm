@@ -7,10 +7,9 @@
   [![Downloads](https://img.shields.io/github/downloads/joanfabregat/5pm/total?color=FF8A5B)](https://github.com/joanfabregat/5pm/releases)
   ![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-7A3B69?logo=apple)
   ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-  [![Web app deployment](https://github.com/joanfabregat/5pm/actions/workflows/deploy.yml/badge.svg)](https://github.com/joanfabregat/5pm/actions/workflows/deploy.yml)
   [![MIT license](https://img.shields.io/github/license/joanfabregat/5pm?color=7A3B69)](LICENSE)
 
-  **[Download for Mac](https://github.com/joanfabregat/5pm/releases/latest)** · **[Open the web version](https://5pm.fabreg.at)**
+  **[Download for Mac](https://github.com/joanfabregat/5pm/releases/latest)**
 
   <img src="assets/screenshot.png" alt="The 5pm window, its five widgets and the menu bar timer, all counting down to 5:00 PM" width="800">
 </div>
@@ -34,38 +33,22 @@ Download the [latest release](https://github.com/joanfabregat/5pm/releases/lates
 
 To add a widget, right-click the desktop, choose **Edit Widgets** and search for "5pm".
 
-## Development
+## Building from source
 
-The Mac app is in [`macos`](macos), written in Swift with SwiftUI, AppKit and WidgetKit. It builds with the Command Line Tools, without Xcode:
+The app is in [`macos`](macos), written in Swift with SwiftUI, AppKit and WidgetKit. It builds with the Command Line Tools, without Xcode:
 
 ```bash
 macos/scripts/test.sh      # Run the tests
 macos/scripts/bundle.sh    # Build macos/build/5pm.app
 ```
 
-The app runs in the App Sandbox. `EDITION=store macos/scripts/bundle.sh` builds the App Store edition, which is the same app without its own updater.
-
 | Folder | Contents |
 |---|---|
 | `macos/Sources/FivePMCore` | The countdown and the settings, shared by the app and the widgets |
 | `macos/Sources/FivePM` | The app |
 | `macos/Sources/FivePMWidget` | The widgets |
-| `src` | The web version, in React and TypeScript |
 
-The web version needs Node.js 22 or later:
-
-```bash
-npm install
-npm run dev
-```
-
-It is deployed to Cloudflare Pages when a version tag is pushed.
-
-### Releases
-
-Push a version tag, such as `v2.0.0`. GitHub Actions builds, signs and notarizes the Mac app, then publishes the release. A tag such as `v2.0.0-beta.1` makes a pre-release, which installed copies are not offered.
-
-The same tag also sends the App Store edition to TestFlight, where it appears as the plain version, such as 2.0.0, with the number of commits as its build. Nothing is submitted for App Store review automatically. The TestFlight workflow can also be started by hand from the Actions tab; Apple refuses a build number twice, so a tag on the same commit as such a run fails to upload.
+How releases are built and published is described in [RELEASING.md](.github/RELEASING.md).
 
 ## Feedback
 
@@ -73,4 +56,4 @@ The same tag also sends the App Store edition to TestFlight, where it appears as
 
 ## License
 
-[MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License. The Mac app lists the open-source software it includes under About 5pm › Acknowledgements, and the web version in [licenses.txt](https://5pm.fabreg.at/licenses.txt).
+[MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License. The app lists the open-source software it includes under About 5pm › Acknowledgements.

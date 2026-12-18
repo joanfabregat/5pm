@@ -59,7 +59,7 @@ cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 {
     notice() { printf '%s\n\n' "$1"; cat "$2"; printf '\n%s\n\n' "$(printf '=%.0s' {1..78})"; }
     printf '5pm uses this open-source software. Thank you to its authors.\n\n'
-    notice "Space Grotesk, https://github.com/floriankarsten/space-grotesk" ../public/fonts/OFL.txt
+    notice "Space Grotesk, https://github.com/floriankarsten/space-grotesk" Resources/SpaceGrotesk-OFL.txt
     if [[ "$EDITION" == github ]]; then
         sparkle="$(plutil -extract CFBundleShortVersionString raw "$bin/Sparkle.framework/Resources/Info.plist")"
         notice "Sparkle $sparkle, https://sparkle-project.org" "$SCRATCH/$arch/checkouts/Sparkle/LICENSE"

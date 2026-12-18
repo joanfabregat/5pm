@@ -27,19 +27,17 @@ body:
         - Settings
         - Notifications
         - Updates or installation
-        - Website
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: 5pm version
-      description: Leave it empty for the website.
       placeholder: 2.0.0
   - type: input
     id: system
     attributes:
-      label: macOS version, or browser
+      label: macOS version
       placeholder: macOS 26.2
     validations:
       required: true
