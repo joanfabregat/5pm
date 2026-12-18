@@ -10,15 +10,16 @@ struct TimeField: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Button { time = time.snapped(-1) } label: { Image(systemName: "minus") }
+            Button { time = time.snapped(-1) } label: { Image(systemName: "minus").frame(width: 22, height: 22) }
                 .accessibilityLabel("\(name), \(TargetTime.step) minutes earlier")
             QuarterHourPicker(time: $time)
                 .fixedSize()
                 .accessibilityLabel(name)
-            Button { time = time.snapped(1) } label: { Image(systemName: "plus") }
+            Button { time = time.snapped(1) } label: { Image(systemName: "plus").frame(width: 22, height: 22) }
                 .accessibilityLabel("\(name), \(TargetTime.step) minutes later")
         }
         .buttonStyle(.borderless)
+        .font(.system(size: 14))
     }
 }
 
@@ -31,6 +32,8 @@ private struct QuarterHourPicker: NSViewRepresentable {
         picker.datePickerStyle = .textField
         picker.datePickerElements = .hourMinute
         picker.isBezeled = true
+        picker.controlSize = .large
+        picker.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
         picker.target = context.coordinator
         picker.action = #selector(Coordinator.changed)
         picker.onStep = { [binding = $time] in binding.wrappedValue = binding.wrappedValue.snapped($0) }

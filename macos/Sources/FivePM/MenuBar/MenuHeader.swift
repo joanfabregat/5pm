@@ -19,20 +19,17 @@ struct MenuHeader: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            DayArc(progress: model.progress, isOvertime: model.countdown.isOvertime, isDayOff: isDayOff) {
+            DayArc(
+                progress: model.progress, isOvertime: model.countdown.isOvertime, isDayOff: isDayOff,
+                start: model.dayStart.label, end: model.countdown.target.label
+            ) {
                 Text(model.countdown.label)
-                    .font(.system(size: 34, weight: .medium).monospacedDigit())
+                    .font(.system(size: 32, weight: .medium).monospacedDigit())
             }
-            .frame(height: 96)
-            HStack {
-                Text(model.dayStart.label)
-                Spacer()
-                Text(isDayOff ? "Day off" : model.countdown.caption)
-                Spacer()
-                Text(model.countdown.target.label)
-            }
-            .font(.system(size: 10))
-            .foregroundStyle(.secondary)
+            .frame(height: 112)
+            Text(isDayOff ? "Day off" : model.countdown.caption)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
             week.padding(.top, 4)
         }
         .padding(.horizontal, 14)
@@ -51,8 +48,8 @@ struct MenuHeader: View {
                 let isToday = weekday == model.today
                 let isOn = model.workingDays.contains(weekday)
                 Text(calendar.veryShortStandaloneWeekdaySymbols[weekday - 1])
-                    .font(.system(size: 10, weight: isToday ? .semibold : .regular))
-                    .frame(maxWidth: .infinity, minHeight: 16)
+                    .font(.system(size: 11, weight: isToday ? .semibold : .regular))
+                    .frame(maxWidth: .infinity, minHeight: 18)
                     .foregroundStyle(isToday ? Color.white : isOn ? Color.primary : Color.secondary.opacity(0.6))
                     .background(
                         RoundedRectangle(cornerRadius: 4)
@@ -63,22 +60,29 @@ struct MenuHeader: View {
 }
 
 /// Half an ellipse over a horizon. During the day the sun climbs from the left end and sets at the right one,
-/// filling the arc behind it. Before the day starts and in overtime, a moon sits at the matching end.
+/// filling the arc behind it. Before the day starts and in overtime, a moon hangs over the matching end.
+/// The day's start and target sit under the ends.
 private struct DayArc<Label: View>: View {
     let progress: Double?
     let isOvertime: Bool
     let isDayOff: Bool
+    let start: String
+    let end: String
     @ViewBuilder let label: Label
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let center = CGPoint(x: size.width / 2, y: size.height - 4)
-            let radius = CGSize(width: size.width / 2 - 12, height: size.height - 16)
+            // The horizon leaves room for the labels under it.
+            let center = CGPoint(x: size.width / 2, y: size.height - 16)
+            let radius = CGSize(width: size.width / 2 - 18, height: size.height - 32)
             let shown = progress ?? (isOvertime ? 1 : 0)
             let color = isDayOff ? Color.secondary : Color.orange
             ZStack {
-                Path { $0.move(to: CGPoint(x: 0, y: center.y)); $0.addLine(to: CGPoint(x: size.width, y: center.y)) }
+                Path {
+                    $0.move(to: CGPoint(x: 6, y: center.y))
+                    $0.addLine(to: CGPoint(x: size.width - 6, y: center.y))
+                }
                     .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
                 Self.arc(center: center, radius: radius, to: 1)
                     .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
@@ -86,7 +90,13 @@ private struct DayArc<Label: View>: View {
                     Self.arc(center: center, radius: radius, to: shown)
                         .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 }
-                label.position(x: center.x, y: center.y - radius.height * 0.38)
+                label.position(x: center.x, y: center.y - 22)
+                Group {
+                    Text(start).position(x: center.x - radius.width, y: center.y + 9)
+                    Text(end).position(x: center.x + radius.width, y: center.y + 9)
+                }
+                .font(.system(size: 10).monospacedDigit())
+                .foregroundStyle(.secondary)
                 if let progress {
                     ZStack {
                         Circle().fill(color.opacity(0.25)).frame(width: 22, height: 22)
@@ -97,7 +107,9 @@ private struct DayArc<Label: View>: View {
                     Image(systemName: "moon.fill")
                         .font(.system(size: 14))
                         .foregroundStyle(Color.secondary)
-                        .position(x: isOvertime ? size.width - 12 : 12, y: center.y - 22)
+                        .position(
+                            x: center.x + (isOvertime ? radius.width : -radius.width),
+                            y: center.y - radius.height * 0.85)
                 }
             }
         }
