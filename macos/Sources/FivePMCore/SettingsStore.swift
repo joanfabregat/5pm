@@ -33,9 +33,9 @@ public enum MenuBarTime: String, CaseIterable, Sendable {
 /// Settings shared by the app and its widget through the app group.
 @MainActor
 public final class SettingsStore: ObservableObject {
-    /// iOS wants the "group." prefix, and the Mac app predates it. Devices share settings through iCloud, not
-    /// through this group, so the two names never need to meet.
-    #if os(iOS)
+    /// iOS and watchOS want the "group." prefix, and the Mac app predates it. Devices share settings through
+    /// iCloud, not through this group, so the two names never need to meet.
+    #if !os(macOS)
     nonisolated public static let appGroup = "group.com.joanfabregat.5pm"
     #else
     nonisolated public static let appGroup = "9Z34JKBNG5.com.joanfabregat.5pm"

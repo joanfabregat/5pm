@@ -55,6 +55,7 @@ public struct CountdownWidget: Widget {
     }
 }
 
+#if !os(watchOS)
 public struct SunsetWidget: Widget {
     public init() {}
 
@@ -65,6 +66,7 @@ public struct SunsetWidget: Widget {
         ) { SunsetView(entry: $0) } background: { SunsetScene(entry: $0) }
     }
 }
+#endif
 
 public struct DialWidget: Widget {
     public init() {}
@@ -77,6 +79,7 @@ public struct DialWidget: Widget {
     }
 }
 
+#if !os(watchOS)
 public struct HourDotsWidget: Widget {
     public init() {}
 
@@ -98,12 +101,16 @@ public struct SunPathWidget: Widget {
         ) { SunPathView(entry: $0) } background: { _ in PlainBackground() }
     }
 }
+#endif
 
-/// The sizes of the widgets that also go on the Lock Screen, which only iOS has.
+/// The sizes of the widgets that also go on the Lock Screen, which only iOS has, and on the watch face.
 private enum Families {
     #if os(iOS)
     static let countdown: [WidgetFamily] = [.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline]
     static let dial: [WidgetFamily] = [.systemSmall, .accessoryCircular]
+    #elseif os(watchOS)
+    static let countdown: [WidgetFamily] = [.accessoryRectangular, .accessoryInline]
+    static let dial: [WidgetFamily] = [.accessoryCircular, .accessoryCorner]
     #else
     static let countdown: [WidgetFamily] = [.systemSmall, .systemMedium]
     static let dial: [WidgetFamily] = [.systemSmall]

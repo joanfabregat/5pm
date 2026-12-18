@@ -11,6 +11,8 @@
     <dict>
         <key>com.joanfabregat.5pm</key><string>5pm iOS App Store</string>
         <key>com.joanfabregat.5pm.widget</key><string>5pm iOS Widget App Store</string>
+        <key>com.joanfabregat.5pm.watchkitapp</key><string>5pm Watch App Store</string>
+        <key>com.joanfabregat.5pm.watchkitapp.widget</key><string>5pm Watch Widget App Store</string>
     </dict>
     <key>manageAppVersionAndBuildNumber</key><false/>
     <key>uploadSymbols</key><true/>

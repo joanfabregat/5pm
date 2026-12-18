@@ -32,6 +32,7 @@ final class AppModel: ObservableObject {
     let cloud: CloudSync
     let notifier: Notifier
     let liveActivities: LiveActivities
+    let watchLink: WatchLink
     private var subscriptions: Set<AnyCancellable> = []
 
     init() {
@@ -41,9 +42,11 @@ final class AppModel: ObservableObject {
         cloud = CloudSync(settings: settings)
         notifier = Notifier(settings: settings)
         liveActivities = LiveActivities(settings: settings)
+        watchLink = WatchLink(settings: settings)
         notifier.start()
         cloud.start()
         liveActivities.start()
+        watchLink.start()
         // @Published fires before the value is stored, so let the store write it first. The widgets read it from
         // the app group, also when another device changed it.
         settings.$target.combineLatest(settings.$dayStart, settings.$countsOvertime)

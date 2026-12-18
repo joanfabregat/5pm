@@ -1,7 +1,7 @@
 import FivePMCore
 import SwiftUI
 
-private extension CountdownEntry {
+extension CountdownEntry {
     var dayProgress: Double? { target.dayProgress(from: dayStart, at: date) }
 }
 
@@ -28,6 +28,12 @@ public struct SunsetScene: View {
     private let theme = Theme()
     /// The whole screen of the iPhone app: the sun rises higher and stays smaller.
     private var isScreen = false
+    /// Where the sun starts on a screen, as a part of its height: lower on a Watch, below the digits.
+    #if os(watchOS)
+    private static let screenTop = 0.5
+    #else
+    private static let screenTop = 0.42
+    #endif
     private var colors: SunsetColors?
 
     init(entry: CountdownEntry) { self.entry = entry }
@@ -47,7 +53,7 @@ public struct SunsetScene: View {
             let horizon = size.height * (isScreen ? 0.8 : 0.76)
             let radius = isScreen
                 ? min(size.width * 0.16, size.height * 0.08) : size.height * (wide ? 0.16 : 0.125)
-            let top = size.height * (isScreen ? 0.42 : wide ? 0.3 : 0.6)
+            let top = size.height * (isScreen ? Self.screenTop : wide ? 0.3 : 0.6)
             let y = top + (horizon + radius * 0.5 - top) * (progress ?? 0)
             let x = size.width * (isScreen ? (size.width > size.height ? 0.78 : 0.68) : wide ? 0.8 : 0.74)
             let colors = colors ?? (progress == nil ? .night : .day)

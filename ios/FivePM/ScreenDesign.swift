@@ -2,21 +2,13 @@ import FivePMCore
 import FivePMWidgetUI
 import SwiftUI
 
-/// How the countdown screen looks. Each device keeps its own choice.
-enum ScreenDesign: String, CaseIterable {
-    /// The time over the day's arc, with the sea under its horizon.
-    case arc
-    /// The Sunset widget's scene: the sun goes down into the sea as the day ends.
-    case sunset
-
+extension ScreenDesign {
     var name: LocalizedStringKey {
         switch self {
         case .arc: "Arc"
         case .sunset: "Sunset"
         }
     }
-
-    static let key = "screenDesign"
 
     /// The screen in this design and theme, at `date`.
     @MainActor @ViewBuilder
