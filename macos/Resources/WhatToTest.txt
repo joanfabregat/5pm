@@ -4,6 +4,7 @@ New on Apple Watch. Please try:
 - Installing 5pm on your Watch, and adding its complications to a watch face.
 - Changing your times or working days on the Watch or the iPhone, and checking that the other one follows.
 - Choosing a design and colors on the Watch.
+- Turning on a notification in the Watch settings. With 5pm on both your iPhone and your Watch, it should arrive only once.
 
 On iPhone, please try:
 - Turning on the Live Activity in Settings. It no longer shows seconds on iOS 18 and later.
