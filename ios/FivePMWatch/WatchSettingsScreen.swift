@@ -39,7 +39,7 @@ struct WatchSettingsScreen: View {
 
     private var sync: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle("Sync with iCloud", isOn: $settings.syncsWithICloud)
+            Toggle("Sync with iCloud", isOn: $settings.syncsWithICloud).tint(.accentColor)
             Text(cloud.problem ?? "Your day, with your Mac and other devices. 5pm on your iPhone syncs by itself.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
