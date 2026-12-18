@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
-        notifier.retryIfBlocked()
+        notifier.checkPermission()
         cloud.fetch()
     }
 

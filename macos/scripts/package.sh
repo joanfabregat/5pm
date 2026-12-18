@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Apple names that certificate "3rd Party Mac Developer Installer" or "Mac Installer Distribution".
-INSTALLER_IDENTITY="${INSTALLER_IDENTITY:-$(security find-identity -v | grep -m1 -o '"[^"]*Installer[^"]*"' | tr -d '"')}"
+INSTALLER_IDENTITY="${INSTALLER_IDENTITY:-$(security find-identity -v | grep -m1 -o '"[^"]*Installer[^"]*"' | tr -d '"' || true)}"
 [[ -n "$INSTALLER_IDENTITY" ]] || { echo "No installer certificate found" >&2; exit 1; }
 APP="build/5pm.app"
 PKG="build/5pm.pkg"
