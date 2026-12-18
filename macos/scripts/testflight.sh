@@ -51,9 +51,16 @@ api() {
 }
 
 # Apple processes an upload for a few minutes before it can be tested.
-build=""
+# A failed request must not end the wait, unless they keep failing.
+build="" failures=0
 for _ in $(seq 120); do
-    found="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5Bversion%5D=$BUILD&filter%5BpreReleaseVersion.version%5D=$VERSION&filter%5BpreReleaseVersion.platform%5D=$PLATFORM&fields%5Bbuilds%5D=processingState")"
+    found="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5Bversion%5D=$BUILD&filter%5BpreReleaseVersion.version%5D=$VERSION&filter%5BpreReleaseVersion.platform%5D=$PLATFORM&fields%5Bbuilds%5D=processingState")" || {
+        failures=$((failures + 1))
+        [[ $failures -lt 5 ]] || { echo "App Store Connect keeps refusing the requests" >&2; exit 1; }
+        sleep 30
+        continue
+    }
+    failures=0
     state="$(jq -r '.data[0].attributes.processingState // "MISSING"' <<<"$found")"
     echo "Build $VERSION ($BUILD) for $PLATFORM: $state"
     case "$state" in

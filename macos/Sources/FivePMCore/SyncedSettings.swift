@@ -69,11 +69,14 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
     public enum Decision: Equatable, Sendable { case apply, send, nothing }
 
     /// The newest change wins. When a Mac joins, iCloud wins: it holds what the other Macs use.
+    /// The same change can still differ here, when a newer version of 5pm made it and this one does not know all its
+    /// values. Sending it back would undo it on the other Macs.
     public static func decide(
         remote: SyncedSettings, remoteChangedAt: Date, local: SyncedSettings, localChangedAt: Date, joining: Bool
     ) -> Decision {
         if remote == local { return .nothing }
         if joining { return .apply }
+        if remoteChangedAt == localChangedAt { return .nothing }
         return remoteChangedAt > localChangedAt ? .apply : .send
     }
 

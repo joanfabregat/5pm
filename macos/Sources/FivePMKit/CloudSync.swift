@@ -44,6 +44,12 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         get { defaults.bool(forKey: "cloudJoined") }
         set { defaults.set(newValue, forKey: "cloudJoined") }
     }
+    /// Whether iCloud refused a change. CloudKit only tries again by itself after some errors, such as a lost
+    /// connection, but not when the storage is full.
+    private var hasUnsentChange: Bool {
+        get { defaults.bool(forKey: "cloudUnsent") }
+        set { defaults.set(newValue, forKey: "cloudUnsent") }
+    }
     /// The record as iCloud last had it, without the settings: CloudKit needs it to replace the record.
     private var savedRecord: CKRecord? {
         get { defaults.data(forKey: "cloudRecord").flatMap(Self.decode) }
@@ -66,9 +72,18 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         Task { [weak self] in
             do {
                 try await engine.fetchChanges()
-                if let self, self.engine === engine { problem = nil }
-            } catch { self?.report(error) }
+                if let self, self.engine === engine { fetched() }
+            } catch {
+                // Sync may have been turned off meanwhile.
+                if let self, self.engine === engine { report(error) }
+            }
         }
+    }
+
+    /// A fetch got through, so a connection problem is over. A change that iCloud refused is sent again, and its
+    /// problem stays on show until it is saved.
+    private func fetched() {
+        if hasUnsentChange { send() } else { problem = nil }
     }
 
     private func update(_ isOn: Bool) {
@@ -85,18 +100,20 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
             if !hasJoined { join(engine) }
         } else if !isOn, engine != nil {
             stop()
+            problem = nil
         }
     }
 
     private func stop() {
-        problem = nil
         catchingUp?.cancel()
         catchingUp = nil
         engine = nil
         isSending = false
         sendsAgain = false
         // The next time sync is turned on, this device joins again: iCloud may have changed meanwhile.
-        for key in ["cloudEngine", "cloudJoined", "cloudRecord"] { defaults.removeObject(forKey: key) }
+        for key in ["cloudEngine", "cloudJoined", "cloudRecord", "cloudUnsent"] {
+            defaults.removeObject(forKey: key)
+        }
     }
 
     /// Reads iCloud before sending anything, so that a device that joins takes the settings the others use.
@@ -193,10 +210,14 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                 case .userDeletedZone:
                     turnOff("Sync was turned off, because its data was deleted from iCloud.")
                 default:
+                    hasUnsentChange = true
                     report(failed.error)
                 }
             }
-            if event.failedRecordSaves.isEmpty, !event.savedRecords.isEmpty { problem = nil }
+            if event.failedRecordSaves.isEmpty, !event.savedRecords.isEmpty {
+                hasUnsentChange = false
+                problem = nil
+            }
         case .sentDatabaseChanges(let event):
             if let failed = event.failedZoneSaves.first { report(failed.error) }
         case .willSendChanges: isSending = true
@@ -212,8 +233,8 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                 }
             }
         case .didFetchRecordZoneChanges(let event):
-            // A fetch got through, so a connection problem is over. didFetchChanges also comes after a failed one.
-            if event.error == nil { problem = nil }
+            // didFetchChanges also comes after a failed fetch.
+            if event.error == nil { fetched() }
         default: break
         }
     }

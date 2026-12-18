@@ -15,6 +15,8 @@ private let early = Date(timeIntervalSince1970: 1_000), late = Date(timeInterval
     #expect(SyncedSettings.decide(remote: b, remoteChangedAt: late, local: a, localChangedAt: early, joining: false) == .apply)
     #expect(SyncedSettings.decide(remote: b, remoteChangedAt: early, local: a, localChangedAt: late, joining: false) == .send)
     #expect(SyncedSettings.decide(remote: a, remoteChangedAt: early, local: a, localChangedAt: late, joining: false) == .nothing)
+    // The same change, with a value that this version does not know.
+    #expect(SyncedSettings.decide(remote: b, remoteChangedAt: late, local: a, localChangedAt: late, joining: false) == .nothing)
     a.menuBarColors.toggle()
     #expect(SyncedSettings.decide(remote: b, remoteChangedAt: early, local: a, localChangedAt: late, joining: true) == .apply)
 }
