@@ -53,19 +53,29 @@ struct ArcLayout: View {
 
     private func arcLayout(_ day: Day, size: CGSize) -> some View {
         let palette = Palette(day)
+        // Larger on an iPad, whichever way it is held.
+        let scale: CGFloat = min(size.width, size.height) >= 700 ? 2.2 : 1.5
+        let maxWidth: CGFloat = scale > 2 ? 720 : 520
         return Group {
             if size.width > size.height * 1.2 {
-                HStack(spacing: 40) {
-                    timeLeft(day, palette, width: size.width / 2)
-                    sky(day, palette).frame(maxWidth: 520)
+                // Side by side, the time standing on the same horizon as the arc.
+                VStack(spacing: 0) {
+                    Spacer()
+                    HStack(alignment: .horizon, spacing: 48) {
+                        timeLeft(day, palette, width: size.width / 2)
+                            .alignmentGuide(.horizon) { $0[.bottom] + 16 * scale }
+                            .frame(maxWidth: .infinity)
+                        sky(day, palette, scale: scale).frame(maxWidth: maxWidth)
+                    }
+                    Spacer().frame(height: size.height * 0.1)
                 }
-                .padding(.horizontal, 40)
+                .padding(.horizontal, 48)
             } else {
                 VStack(spacing: 0) {
                     Spacer()
                     timeLeft(day, palette, width: size.width)
                     Spacer()
-                    sky(day, palette).frame(maxWidth: 520)
+                    sky(day, palette, scale: scale).frame(maxWidth: maxWidth)
                     Spacer().frame(height: size.height * 0.08)
                 }
                 .padding(.horizontal, 24)
@@ -75,7 +85,7 @@ struct ArcLayout: View {
         .backgroundPreferenceValue(HorizonKey.self) { horizon in
             GeometryReader { proxy in
                 // DayArc draws its horizon 16 points above its bottom, times its scale.
-                let y = horizon.map { proxy[$0].y - 16 * 1.5 } ?? proxy.size.height * 0.75
+                let y = horizon.map { proxy[$0].y - 16 * scale } ?? proxy.size.height * 0.75
                 VStack(spacing: 0) {
                     palette.sky.frame(height: max(0, y))
                     palette.sea
@@ -107,19 +117,29 @@ struct ArcLayout: View {
     }
 
     /// The sun on its way from the start of the day to the target, and the working days.
-    private func sky(_ day: Day, _ palette: Palette) -> some View {
-        VStack(spacing: 20) {
+    private func sky(_ day: Day, _ palette: Palette, scale: CGFloat) -> some View {
+        VStack(spacing: 14 * scale) {
             DayArc(
                 progress: day.progress, isOvertime: day.countdown.isOvertime, isDayOff: day.isDayOff,
-                start: settings.dayStart.label, end: settings.target.label, scale: 1.5, colors: palette.arc
+                start: settings.dayStart.label, end: settings.target.label, scale: scale, colors: palette.arc
             ) { EmptyView() }
             .aspectRatio(1.85, contentMode: .fit)
+            // DayArc draws its horizon 16 points above its bottom, times its scale.
+            .alignmentGuide(.horizon) { $0[.bottom] - 16 * scale }
             .anchorPreference(key: HorizonKey.self, value: .bottom) { $0 }
             .accessibilityHidden(true)
-            WeekStrip(workingDays: settings.workingDays, today: day.weekday, scale: 1.5, colors: palette.arc)
+            WeekStrip(workingDays: settings.workingDays, today: day.weekday, scale: scale, colors: palette.arc)
                 .accessibilityHidden(true)
         }
     }
+}
+
+private extension VerticalAlignment {
+    /// The line between the sky and the sea.
+    enum Horizon: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[.bottom] }
+    }
+    static let horizon = VerticalAlignment(Horizon.self)
 }
 
 /// Where the arc's frame ends, to put the sea under its horizon.

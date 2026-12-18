@@ -90,7 +90,7 @@ struct SunsetLayout: View {
         let countdown = Countdown(to: settings.target, from: date, overtime: settings.countsOvertime)
         GeometryReader { geometry in
             let size = geometry.size
-            let digits = min(max(64, size.width * (countdown.isOvertime ? 0.25 : 0.29)), 200)
+            let digits = min(max(64, size.width * (countdown.isOvertime ? 0.25 : 0.29)), size.height * 0.2, 200)
             VStack(alignment: .leading, spacing: 8) {
                 Text(countdown.label)
                     .font(SpaceGrotesk.font(size: digits, weight: 700, tabularDigits: true))

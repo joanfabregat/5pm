@@ -47,7 +47,7 @@ public struct SunsetScene: View {
                 ? min(size.width * 0.16, size.height * 0.08) : size.height * (wide ? 0.16 : 0.125)
             let top = size.height * (isScreen ? 0.42 : wide ? 0.3 : 0.6)
             let y = top + (horizon + radius * 0.5 - top) * (progress ?? 0)
-            let x = size.width * (isScreen ? 0.68 : wide ? 0.8 : 0.74)
+            let x = size.width * (isScreen ? (size.width > size.height ? 0.78 : 0.68) : wide ? 0.8 : 0.74)
             let light = theme.isFullColor ? Color(hex: progress == nil ? 0xDCDDF2 : 0xFFE3A3) : .primary
 
             ZStack(alignment: .topLeading) {
