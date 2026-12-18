@@ -10,15 +10,15 @@ struct WatchScreen: View {
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.forNewUsers
     /// With the wrist down, on a Watch whose screen stays on.
     @Environment(\.isLuminanceReduced) private var isDimmed
-    @State private var showsSettings = false
+    @State private var page = Page.countdown
 
-    /// Just after the start of every minute. The reference date is on a minute boundary.
-    private let everyMinute = PeriodicTimelineSchedule(from: Date(timeIntervalSinceReferenceDate: 0.1), by: 60)
+    private enum Page { case countdown, settings }
 
     var body: some View {
-        NavigationStack {
+        // The settings are one swipe, or one turn of the crown, below the countdown.
+        TabView(selection: $page) {
             GeometryReader { geometry in
-                TimelineView(everyMinute) { context in
+                TimelineView(.justAfterEveryMinute) { context in
                     WatchCountdown(
                         settings: settings, design: design,
                         palette: isDimmed ? .night : theme.palette(at: context.date, settings: settings),
@@ -26,18 +26,13 @@ struct WatchScreen: View {
                 }
             }
             .ignoresSafeArea()
-            .toolbar {
-                if !isDimmed {
-                    // In the sea, where it covers nothing.
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        Spacer()
-                        Button("Settings", systemImage: "gearshape") { showsSettings = true }
-                        Spacer()
-                    }
-                }
-            }
+            .tag(Page.countdown)
+            // The stack keeps the time of day readable over the scrolled settings.
+            NavigationStack { WatchSettingsScreen(settings: settings) }
+                .tag(Page.settings)
         }
-        .sheet(isPresented: $showsSettings) { WatchSettingsScreen(settings: settings) }
+        .tabViewStyle(.verticalPage)
+        .onChange(of: isDimmed) { if isDimmed { page = .countdown } }
     }
 }
 

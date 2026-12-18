@@ -11,13 +11,10 @@ struct CountdownScreen: View {
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.ember
 
-    /// Just after the start of every minute. The reference date is on a minute boundary.
-    private let everyMinute = PeriodicTimelineSchedule(from: Date(timeIntervalSinceReferenceDate: 0.1), by: 60)
-
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            TimelineView(everyMinute) { context in
+            TimelineView(.justAfterEveryMinute) { context in
                 let palette = theme.palette(at: context.date, settings: settings)
                 design.screen(settings: settings, theme: theme, date: context.date)
                     .frame(width: size.width, height: size.height)

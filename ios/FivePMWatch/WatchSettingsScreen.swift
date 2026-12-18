@@ -10,7 +10,7 @@ struct WatchSettingsScreen: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                TimelineView(.everyMinute) { context in
+                TimelineView(.justAfterEveryMinute) { context in
                     HStack(spacing: 12) {
                         ForEach(ScreenDesign.allCases, id: \.self) {
                             thumbnail($0, date: settings.daytime(near: context.date))
@@ -25,6 +25,7 @@ struct WatchSettingsScreen: View {
             }
             .padding(.horizontal, 4)
         }
+        .navigationTitle("Settings")
         // What is selected, in the app's orange.
         .accentColor(Color(hex: 0xFF8A5B))
     }

@@ -25,7 +25,7 @@ struct DesignPicker: View {
     private static let screen = CGSize(width: 393, height: 852)
 
     var body: some View {
-        TimelineView(.everyMinute) { context in
+        TimelineView(.justAfterEveryMinute) { context in
             HStack(spacing: 24) {
                 ForEach(ScreenDesign.allCases, id: \.self) { design in
                     thumbnail(design, date: settings.daytime(near: context.date))

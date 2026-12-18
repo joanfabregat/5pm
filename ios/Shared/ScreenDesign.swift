@@ -30,3 +30,9 @@ extension SettingsStore {
         return start.addingTimeInterval(end.timeIntervalSince(start) * 0.7)
     }
 }
+
+extension TimelineSchedule where Self == PeriodicTimelineSchedule {
+    /// At the exact start of a minute, the countdown would still show the minute before.
+    /// The reference date is on a minute boundary.
+    static var justAfterEveryMinute: Self { .init(from: Date(timeIntervalSinceReferenceDate: 0.1), by: 60) }
+}
