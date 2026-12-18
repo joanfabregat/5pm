@@ -22,7 +22,7 @@ enum Welcome {
         guard isNew else { return }
         defaults.set(SkyTheme.forNewUsers.rawValue, forKey: SkyTheme.key)
         // A likelier start than every day, on a screen that shows it and lets the user change it.
-        settings.workingDays = SettingsStore.weekdays()
+        settings.suggest { $0.workingDays = SettingsStore.weekdays() }
     }
 }
 

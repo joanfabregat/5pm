@@ -64,7 +64,10 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     public func fetch() {
         guard let engine, catchingUp == nil else { return }
         Task { [weak self] in
-            do { try await engine.fetchChanges() } catch { self?.report(error) }
+            do {
+                try await engine.fetchChanges()
+                if let self, self.engine === engine { problem = nil }
+            } catch { self?.report(error) }
         }
     }
 
@@ -86,6 +89,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     }
 
     private func stop() {
+        problem = nil
         catchingUp?.cancel()
         catchingUp = nil
         engine = nil
@@ -104,6 +108,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                     try await engine.fetchChanges()
                     guard let self, !Task.isCancelled, self.engine === engine else { return }
                     catchingUp = nil
+                    problem = nil
                     hasJoined = true
                     // Nothing in iCloud yet: this device's settings are the first.
                     if savedRecord == nil { send() }
@@ -206,9 +211,9 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                     do { try await syncEngine.sendChanges() } catch { await self?.report(error) }
                 }
             }
-        case .didFetchChanges:
-            // A fetch got through, so a connection problem is over.
-            problem = nil
+        case .didFetchRecordZoneChanges(let event):
+            // A fetch got through, so a connection problem is over. didFetchChanges also comes after a failed one.
+            if event.error == nil { problem = nil }
         default: break
         }
     }

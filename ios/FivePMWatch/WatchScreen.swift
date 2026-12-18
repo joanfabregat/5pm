@@ -6,6 +6,7 @@ import SwiftUI
 /// The countdown, in the design and colours chosen on this Watch.
 struct WatchScreen: View {
     @ObservedObject var settings: SettingsStore
+    let cloud: CloudSync
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.forNewUsers
     /// With the wrist down, on a Watch whose screen stays on.
@@ -28,7 +29,7 @@ struct WatchScreen: View {
             .ignoresSafeArea()
             .tag(Page.countdown)
             // The stack keeps the time of day readable over the scrolled settings.
-            NavigationStack { WatchSettingsScreen(settings: settings) }
+            NavigationStack { WatchSettingsScreen(settings: settings, cloud: cloud) }
                 .tag(Page.settings)
         }
         .tabViewStyle(.verticalPage)

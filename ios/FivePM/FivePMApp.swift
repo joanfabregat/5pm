@@ -2,11 +2,10 @@ import Combine
 import FivePMCore
 import FivePMKit
 import SwiftUI
-import WidgetKit
 
 @main
 struct FivePMApp: App {
-    @StateObject private var model = AppModel()
+    @UIApplicationDelegateAdaptor private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Welcome.key) private var needsWelcome = false
 
@@ -25,9 +24,10 @@ struct FivePMApp: App {
 }
 
 /// What lives as long as the app: the settings, and what keeps iCloud, the notifications and the widgets in
-/// line with them.
+/// line with them. It is the app's delegate so that it also runs when the system opens the app in the background, for
+/// a change from the Watch or from iCloud.
 @MainActor
-final class AppModel: ObservableObject {
+final class AppModel: NSObject, ObservableObject, UIApplicationDelegate {
     let settings: SettingsStore
     let cloud: CloudSync
     let notifier: Notifier
@@ -35,7 +35,7 @@ final class AppModel: ObservableObject {
     let watchLink: WatchLink
     private var subscriptions: Set<AnyCancellable> = []
 
-    init() {
+    override init() {
         SpaceGrotesk.register()
         settings = SettingsStore()
         Welcome.prepare(settings: settings)
@@ -43,21 +43,18 @@ final class AppModel: ObservableObject {
         notifier = Notifier(settings: settings)
         liveActivities = LiveActivities(settings: settings)
         watchLink = WatchLink(settings: settings)
+        super.init()
+    }
+
+    func application(
+        _ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
         notifier.start()
         cloud.start()
         liveActivities.start()
         watchLink.start()
-        // @Published fires before the value is stored, so let the store write it first. The widgets read it from
-        // the app group, also when another device changed it.
-        settings.$target.combineLatest(settings.$dayStart, settings.$countsOvertime)
-            .removeDuplicates { $0 == $1 }
-            .dropFirst()
-            .map { _ in }
-            .merge(with: NotificationCenter.default
-                .publisher(for: NSLocale.currentLocaleDidChangeNotification).map { _ in })
-            .receive(on: DispatchQueue.main)
-            .sink { WidgetCenter.shared.reloadAllTimelines() }
-            .store(in: &subscriptions)
+        settings.reloadWidgetsOnChange().store(in: &subscriptions)
+        return true
     }
 
     /// The user may have allowed notifications in Settings meanwhile, and a push from iCloud may have been lost.

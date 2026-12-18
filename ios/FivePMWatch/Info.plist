@@ -14,7 +14,11 @@
     <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>NSHumanReadableCopyright</key><string>© Joan Fabrégat</string>
     <key>WKApplication</key><true/>
-    <!-- The iPhone app, which holds the settings. -->
+    <!-- It comes with the iPhone app, and works without it. -->
     <key>WKCompanionAppBundleIdentifier</key><string>com.joanfabregat.5pm</string>
+    <key>WKRunsIndependentlyOfCompanionApp</key><true/>
+    <!-- Other devices announce iCloud changes by silent push. -->
+    <key>UIBackgroundModes</key>
+    <array><string>remote-notification</string></array>
 </dict>
 </plist>

@@ -1,6 +1,6 @@
 # Releasing
 
-5pm ships through the App Store only, as one app for the Mac, iPhone, iPad and Apple Watch. The Watch app travels inside the iPhone app.
+5pm ships through the App Store only, as one app for the Mac, iPhone, iPad and Apple Watch. The Watch app travels inside the iPhone app, and can be installed without it.
 
 Push a signed version tag, such as `v2.0.0`. GitHub Actions builds both apps, signs them with the App Store certificates and sends them to App Store Connect, where they become TestFlight builds. They appear there as the plain version, such as 2.0.0, with the number of commits as their build: a tag such as `v2.0.0-beta.1` gives TestFlight builds of 2.0.0 too. Nothing is submitted for App Store review automatically: that is done by hand in App Store Connect.
 
