@@ -14,6 +14,10 @@ struct TimeField: View {
                 .accessibilityLabel("\(name), \(TargetTime.step) minutes earlier")
             QuarterHourPicker(time: $time)
                 .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.06)))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Color.primary.opacity(0.15)))
                 .accessibilityLabel(name)
             Button { time = time.snapped(1) } label: { Image(systemName: "plus").frame(width: 22, height: 22) }
                 .accessibilityLabel("\(name), \(TargetTime.step) minutes later")
@@ -31,8 +35,11 @@ private struct QuarterHourPicker: NSViewRepresentable {
         let picker = Picker()
         picker.datePickerStyle = .textField
         picker.datePickerElements = .hourMinute
-        picker.isBezeled = true
-        picker.controlSize = .large
+        // The field's frame and room come from SwiftUI, since the bezel leaves the digits cramped.
+        picker.isBezeled = false
+        picker.isBordered = false
+        picker.drawsBackground = false
+        picker.focusRingType = .none
         picker.font = .monospacedDigitSystemFont(ofSize: 15, weight: .regular)
         picker.target = context.coordinator
         picker.action = #selector(Coordinator.changed)

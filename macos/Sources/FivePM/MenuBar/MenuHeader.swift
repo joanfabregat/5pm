@@ -84,12 +84,16 @@ private struct DayArc<Label: View>: View {
                     $0.addLine(to: CGPoint(x: size.width - 6, y: center.y))
                 }
                     .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
-                Self.arc(center: center, radius: radius, to: 1)
-                    .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
-                if shown > 0 {
-                    Self.arc(center: center, radius: radius, to: shown)
-                        .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                // The arc stops at the horizon: its rounded ends would otherwise poke below it.
+                ZStack {
+                    Self.arc(center: center, radius: radius, to: 1)
+                        .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
+                    if shown > 0 {
+                        Self.arc(center: center, radius: radius, to: shown)
+                            .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                    }
                 }
+                .mask(alignment: .top) { Rectangle().frame(height: center.y) }
                 label.position(x: center.x, y: center.y - 22)
                 Group {
                     Text(start).position(x: center.x - radius.width, y: center.y + 9)

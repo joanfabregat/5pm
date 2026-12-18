@@ -72,12 +72,24 @@ private struct GeneralSettings: View {
                     Text("Count overtime")
                     Text("Goes negative after the target, until midnight")
                 }
-                Toggle(isOn: workingDaysOnly) {
-                    Text("Working days only")
-                    Text("Other days, the menu bar dims and notifications stay quiet")
-                }
-                if workingDaysOnly.wrappedValue {
-                    LabeledContent("Working days") { WorkingDaysPicker(days: $settings.workingDays) }
+                // One row: the switch, and once it is on, the days right under it.
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Working days only")
+                        Spacer()
+                        Toggle("Working days only", isOn: workingDaysOnly)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    }
+                    if workingDaysOnly.wrappedValue {
+                        HStack {
+                            Text("Days off: dimmed timer,\nno notifications")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            WorkingDaysPicker(days: $settings.workingDays)
+                        }
+                    }
                 }
             }
             if CloudSync.isAvailable {
