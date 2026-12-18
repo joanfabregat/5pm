@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import FivePMCore
+import FivePMKit
 import WidgetKit
 
 @MainActor

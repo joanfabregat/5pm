@@ -1,4 +1,3 @@
-import AppKit
 import CloudKit
 import Combine
 import FivePMCore
@@ -7,9 +6,9 @@ import Security
 /// Keeps the synced settings in the user's private iCloud database: one record, encrypted, with the newest change
 /// winning. Turning sync off deletes nothing.
 @MainActor
-final class CloudSync: ObservableObject, CKSyncEngineDelegate {
+public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// What went wrong, in words for the user.
-    @Published private(set) var problem: String?
+    @Published public private(set) var problem: String?
 
     private let settings: SettingsStore
     private var engine: CKSyncEngine?
@@ -24,17 +23,23 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     private static let recordType = "Settings"
 
     /// The app's iCloud container, or nil in a build without Apple's permission to use iCloud.
-    /// CloudKit quits such an app when it asks for one.
+    /// CloudKit quits such an app when it asks for one. On iOS the permission cannot be read, so builds must be
+    /// signed: Xcode does that, even for the Simulator, but a Simulator build with signing turned off crashes once
+    /// sync is on.
     private static let container: String? = {
+        #if os(macOS)
         let key = "com.apple.developer.icloud-container-identifiers" as CFString
         guard let task = SecTaskCreateFromSelf(nil) else { return nil }
         return (SecTaskCopyValueForEntitlement(task, key, nil) as? [String])?.first
+        #else
+        return "iCloud.com.joanfabregat.5pm"
+        #endif
     }()
-    static var isAvailable: Bool { container != nil }
+    public static var isAvailable: Bool { container != nil }
 
-    // What this Mac keeps between launches, next to the settings.
+    // What this device keeps between launches, next to the settings.
     private var defaults: UserDefaults { settings.defaults }
-    /// Whether this Mac has read iCloud since sync was turned on.
+    /// Whether this device has read iCloud since sync was turned on.
     private var hasJoined: Bool {
         get { defaults.bool(forKey: "cloudJoined") }
         set { defaults.set(newValue, forKey: "cloudJoined") }
@@ -45,9 +50,9 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         set { defaults.set(newValue.map(Self.encode), forKey: "cloudRecord") }
     }
 
-    init(settings: SettingsStore) { self.settings = settings }
+    public init(settings: SettingsStore) { self.settings = settings }
 
-    func start() {
+    public func start() {
         guard Self.isAvailable else { return }
         settings.$syncsWithICloud.removeDuplicates()
             .sink { [weak self] isOn in DispatchQueue.main.async { self?.update(isOn) } }
@@ -55,8 +60,8 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         settings.syncedChanges.sink { [weak self] in self?.send() }.store(in: &subscriptions)
     }
 
-    /// Looks for changes now. Other Macs' changes are normally announced, but an announcement can get lost.
-    func fetch() {
+    /// Looks for changes now. Other devices' changes are normally announced, but an announcement can get lost.
+    public func fetch() {
         guard let engine, catchingUp == nil else { return }
         Task { [weak self] in
             do { try await engine.fetchChanges() } catch { self?.report(error) }
@@ -72,8 +77,8 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
             let database = CKContainer(identifier: container).privateCloudDatabase
             let engine = CKSyncEngine(.init(database: database, stateSerialization: state, delegate: self))
             self.engine = engine
-            // Other Macs announce changes by push. Nothing is shown, so the user isn't asked.
-            NSApplication.shared.registerForRemoteNotifications()
+            // Other devices announce changes by push.
+            Device.registerForRemoteNotifications()
             if !hasJoined { join(engine) }
         } else if !isOn, engine != nil {
             stop()
@@ -86,11 +91,11 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         engine = nil
         isSending = false
         sendsAgain = false
-        // The next time sync is turned on, this Mac joins again: iCloud may have changed meanwhile.
+        // The next time sync is turned on, this device joins again: iCloud may have changed meanwhile.
         for key in ["cloudEngine", "cloudJoined", "cloudRecord"] { defaults.removeObject(forKey: key) }
     }
 
-    /// Reads iCloud before sending anything, so that a Mac that joins takes the settings the others use.
+    /// Reads iCloud before sending anything, so that a device that joins takes the settings the others use.
     private func join(_ engine: CKSyncEngine) {
         engine.state.add(pendingDatabaseChanges: [.saveZone(CKRecordZone(zoneID: Self.zone))])
         catchingUp = Task { [weak self] in
@@ -100,7 +105,7 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                     guard let self, !Task.isCancelled, self.engine === engine else { return }
                     catchingUp = nil
                     hasJoined = true
-                    // Nothing in iCloud yet: this Mac's settings are the first.
+                    // Nothing in iCloud yet: this device's settings are the first.
                     if savedRecord == nil { send() }
                     return
                 } catch {
@@ -121,7 +126,7 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         engine.state.add(pendingRecordZoneChanges: [.saveRecord(Self.recordID)])
     }
 
-    /// Takes the settings of another Mac, or sends this Mac's when they are newer.
+    /// Takes the settings of another device, or sends this device's when they are newer.
     private func receive(_ record: CKRecord) {
         guard record.recordID == Self.recordID else { return }
         savedRecord = record
@@ -141,7 +146,7 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
 
     // MARK: CKSyncEngineDelegate
 
-    func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+    public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
         // An engine that was stopped may still have something to say.
         guard syncEngine === engine else { return }
         switch event {
@@ -152,11 +157,11 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
             case .signIn: problem = nil
             case .signOut, .switchAccounts:
                 // The settings of one account must not end up in another.
-                turnOff("Sync was turned off, because this Mac’s iCloud account changed.")
+                turnOff("Sync was turned off, because this \(Device.name)’s iCloud account changed.")
             @unknown default: break
             }
         case .fetchedDatabaseChanges(let event):
-            // The app never deletes its zone, so the user did, for example in System Settings.
+            // The app never deletes its zone, so the user did, for example in the system settings.
             if catchingUp == nil, event.deletions.contains(where: { $0.zoneID == Self.zone }) {
                 turnOff("Sync was turned off, because its data was deleted from iCloud.")
             }
@@ -170,7 +175,7 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
             for record in event.savedRecords where record.recordID == Self.recordID { savedRecord = record }
             for failed in event.failedRecordSaves {
                 switch failed.error.code {
-                // Another Mac saved first: keep the newer settings, and send again if they are this Mac's.
+                // Another device saved first: keep the newer settings, and send again if they are this device's.
                 case .serverRecordChanged:
                     if let record = failed.error.serverRecord { receive(record) }
                 case .unknownItem:
@@ -208,7 +213,7 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         }
     }
 
-    func nextRecordZoneChangeBatch(
+    public func nextRecordZoneChangeBatch(
         _ context: CKSyncEngine.SendChangesContext, syncEngine: CKSyncEngine
     ) async -> CKSyncEngine.RecordZoneChangeBatch? {
         guard syncEngine === engine else { return nil }
@@ -229,8 +234,8 @@ final class CloudSync: ObservableObject, CKSyncEngineDelegate {
 
     private func report(_ error: any Error) {
         switch (error as? CKError)?.code {
-        case .notAuthenticated: problem = "Sign in to iCloud in System Settings"
-        case .accountTemporarilyUnavailable: problem = "iCloud needs your attention in System Settings"
+        case .notAuthenticated: problem = "Sign in to iCloud in \(Device.settingsApp)"
+        case .accountTemporarilyUnavailable: problem = "iCloud needs your attention in \(Device.settingsApp)"
         case .networkFailure, .networkUnavailable: problem = "Waiting for a connection"
         case .serviceUnavailable, .requestRateLimited, .zoneBusy: problem = "iCloud is busy. Trying again soon"
         case .quotaExceeded: problem = "Your iCloud storage is full"

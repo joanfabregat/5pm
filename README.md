@@ -35,18 +35,28 @@ To add a widget, right-click the desktop, choose **Edit Widgets** and search for
 
 ## Building from source
 
-The app is in [`macos`](macos), written in Swift with SwiftUI, AppKit and WidgetKit. It builds with the Command Line Tools, without Xcode:
+The Mac app is in [`macos`](macos), written in Swift with SwiftUI, AppKit and WidgetKit. It builds with the Command Line Tools, without Xcode:
 
 ```bash
 macos/scripts/test.sh      # Run the tests
 macos/scripts/bundle.sh    # Build macos/build/5pm.app
 ```
 
+The iPhone and iPad app is in [`ios`](ios). It needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes its Xcode project:
+
+```bash
+cd ios && xcodegen && open FivePM.xcodeproj
+```
+
 | Folder | Contents |
 |---|---|
-| `macos/Sources/FivePMCore` | The countdown and the settings, shared by the app and the widgets |
-| `macos/Sources/FivePM` | The app |
-| `macos/Sources/FivePMWidget` | The widgets |
+| `macos/Sources/FivePMCore` | The countdown and the settings, shared by the apps and the widgets |
+| `macos/Sources/FivePMKit` | iCloud sync, notifications and views that both apps share |
+| `macos/Sources/FivePMWidgetUI` | The widgets, for both platforms |
+| `macos/Sources/FivePM` | The Mac app |
+| `macos/Sources/FivePMWidget` | The Mac widget extension |
+| `ios/FivePM` | The iPhone and iPad app |
+| `ios/FivePMWidget` | The iPhone and iPad widget extension |
 
 How releases are built and published is described in [RELEASING.md](.github/RELEASING.md).
 

@@ -23,20 +23,31 @@ struct SunsetView: View {
 }
 
 /// The sun and the sea of the app icon. Before the day starts, the moon is up instead.
-struct SunsetScene: View {
+public struct SunsetScene: View {
     let entry: CountdownEntry
     private let theme = Theme()
+    /// The whole screen of the iPhone app: the sun rises higher and stays smaller.
+    private var isScreen = false
 
-    var body: some View {
+    init(entry: CountdownEntry) { self.entry = entry }
+
+    /// The scene at `date`, filling the screen of the iPhone and iPad app.
+    public init(date: Date, target: TargetTime, dayStart: TargetTime) {
+        entry = CountdownEntry(date: date, target: target, dayStart: dayStart)
+        isScreen = true
+    }
+
+    public var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
             let wide = size.width > size.height * 1.5
             let progress = entry.dayProgress
-            let horizon = size.height * 0.76
-            let radius = size.height * (wide ? 0.16 : 0.125)
-            let top = size.height * (wide ? 0.3 : 0.6)
+            let horizon = size.height * (isScreen ? 0.8 : 0.76)
+            let radius = isScreen
+                ? min(size.width * 0.16, size.height * 0.08) : size.height * (wide ? 0.16 : 0.125)
+            let top = size.height * (isScreen ? 0.42 : wide ? 0.3 : 0.6)
             let y = top + (horizon + radius * 0.5 - top) * (progress ?? 0)
-            let x = size.width * (wide ? 0.8 : 0.74)
+            let x = size.width * (isScreen ? (size.width > size.height ? 0.78 : 0.68) : wide ? 0.8 : 0.74)
             let light = theme.isFullColor ? Color(hex: progress == nil ? 0xDCDDF2 : 0xFFE3A3) : .primary
 
             ZStack(alignment: .topLeading) {

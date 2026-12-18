@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- The sea of macos/Resources/AppIcon.svg, on the whole canvas: 120 units to 1024 px. -->
+  <g transform="scale(8.5333)">
+    <rect y="78" width="120" height="42" fill="#7A3B69"/>
+    <path d="M42 89h36M49 99h22" stroke="#FFE3A3" stroke-width="4" stroke-linecap="round"/>
+  </g>
+</svg>

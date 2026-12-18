@@ -1,5 +1,6 @@
 import AppKit
 import FivePMCore
+import FivePMKit
 import SwiftUI
 
 /// A standard settings window: it fits its content, and changes apply at once.

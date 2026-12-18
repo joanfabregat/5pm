@@ -1,6 +1,7 @@
 name: TestFlight
 
-# Sends each version tag to App Store Connect, as a TestFlight build: the App Store is the only way 5pm ships.
+# Sends each version tag to App Store Connect, as TestFlight builds for the Mac and for iPhone and iPad: the App
+# Store is the only way 5pm ships, as one app for both. Each platform has its own job.
 # Once Apple has processed it, the build goes to the external groups, such as the public beta, through Beta App
 # Review. The note testers see is macos/Resources/WhatToTest.txt.
 # Nothing is submitted for App Store review: that stays a decision made by hand in App Store Connect.
@@ -26,12 +27,17 @@ concurrency: testflight
 
 jobs:
   testflight:
-    name: Build and send to TestFlight
+    name: Build and send to TestFlight (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [MAC_OS, IOS]
     runs-on: xcode-27
     timeout-minutes: 100
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       ONLY_SEND: ${{ inputs.build != '' }}
+      PLATFORM: ${{ matrix.platform }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -75,14 +81,22 @@ jobs:
           security find-identity -v "$keychain"
 
       - name: Build the app
-        if: env.ONLY_SEND != 'true'
+        if: env.ONLY_SEND != 'true' && matrix.platform == 'MAC_OS'
         env:
           SIGN_IDENTITY: Apple Distribution
         run: macos/scripts/bundle.sh
 
       - name: Package it
-        if: env.ONLY_SEND != 'true'
+        if: env.ONLY_SEND != 'true' && matrix.platform == 'MAC_OS'
         run: macos/scripts/package.sh
+
+      - name: Install XcodeGen
+        if: env.ONLY_SEND != 'true' && matrix.platform == 'IOS'
+        run: brew install xcodegen
+
+      - name: Archive the iPhone and iPad app
+        if: env.ONLY_SEND != 'true' && matrix.platform == 'IOS'
+        run: ios/scripts/archive.sh
 
       - name: Prepare the App Store Connect key
         env:
@@ -96,7 +110,7 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: macos/scripts/upload.sh
+        run: ${{ matrix.platform == 'IOS' && 'ios' || 'macos' }}/scripts/upload.sh
 
       - name: Send to the testers
         env:

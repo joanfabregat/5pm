@@ -114,38 +114,3 @@ private struct QuarterHourPicker: NSViewRepresentable {
         }
     }
 }
-
-/// One letter per day, in the order of the Mac's region, to turn each day on or off.
-struct WorkingDaysPicker: View {
-    @Binding var days: Set<Int>
-    private let calendar = Calendar.current
-
-    var body: some View {
-        HStack(spacing: 5) {
-            ForEach(order, id: \.self) { weekday in
-                let isOn = days.contains(weekday)
-                let name = calendar.standaloneWeekdaySymbols[weekday - 1]
-                Button {
-                    if isOn { days.remove(weekday) } else { days.insert(weekday) }
-                } label: {
-                    Text(calendar.veryShortStandaloneWeekdaySymbols[weekday - 1])
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(width: 22, height: 22)
-                        .foregroundStyle(isOn ? Color.white : Color.secondary)
-                        .background(Circle().fill(isOn ? Color.accentColor : Color.clear))
-                        .overlay(Circle().strokeBorder(isOn ? Color.clear : Color.secondary.opacity(0.5)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .help(name)
-                .accessibilityLabel(name)
-                .accessibilityAddTraits(isOn ? .isSelected : [])
-            }
-        }
-    }
-
-    /// Weekdays from the first day of the week in the Mac's region.
-    private var order: [Int] {
-        (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
-    }
-}

@@ -2,10 +2,11 @@
 # Gives an uploaded build to the external TestFlight groups, such as the public beta, once Apple has processed it:
 # it waits for the build, sets its "What to Test" note, adds it to every external group and sends it to Beta App
 # Review. The internal group gets each build by itself. Nothing is ever submitted for App Store review here.
-#   VERSION=2.0.0 BUILD=97 scripts/testflight.sh
+#   VERSION=2.0.0 BUILD=97 [PLATFORM=IOS] scripts/testflight.sh
 # Environment:
 #   ASC_KEY, ASC_KEY_ID, ASC_ISSUER_ID   App Store Connect API key (a file path and two IDs).
 #   WHAT_TO_TEST                          The note's file, Resources/WhatToTest.txt by default.
+#   PLATFORM                              MAC_OS by default, or IOS for the iPhone and iPad app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,6 +14,8 @@ cd "$(dirname "$0")/.."
 APP_ID=6848888766
 API=https://api.appstoreconnect.apple.com/v1
 WHAT_TO_TEST="${WHAT_TO_TEST:-Resources/WhatToTest.txt}"
+# Both apps are one App Store app, and number their builds the same way.
+PLATFORM="${PLATFORM:-MAC_OS}"
 
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
@@ -50,9 +53,9 @@ api() {
 # Apple processes an upload for a few minutes before it can be tested.
 build=""
 for _ in $(seq 120); do
-    found="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5Bversion%5D=$BUILD&filter%5BpreReleaseVersion.version%5D=$VERSION&fields%5Bbuilds%5D=processingState")"
+    found="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5Bversion%5D=$BUILD&filter%5BpreReleaseVersion.version%5D=$VERSION&filter%5BpreReleaseVersion.platform%5D=$PLATFORM&fields%5Bbuilds%5D=processingState")"
     state="$(jq -r '.data[0].attributes.processingState // "MISSING"' <<<"$found")"
-    echo "Build $VERSION ($BUILD): $state"
+    echo "Build $VERSION ($BUILD) for $PLATFORM: $state"
     case "$state" in
         VALID) build="$(jq -r '.data[0].id' <<<"$found")"; break ;;
         FAILED | INVALID) echo "Apple could not process the build" >&2; exit 1 ;;
