@@ -16,6 +16,8 @@
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHumanReadableCopyright</key><string>© Joan Fabrégat</string>
     <key>UILaunchScreen</key><dict/>
+    <!-- The day's countdown on the Lock Screen and in the Dynamic Island. -->
+    <key>NSSupportsLiveActivities</key><true/>
     <!-- Other devices announce iCloud changes by silent push. -->
     <key>UIBackgroundModes</key>
     <array><string>remote-notification</string></array>

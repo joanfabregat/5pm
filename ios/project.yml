@@ -51,6 +51,8 @@ targets:
         product: FivePMCore
       - package: FivePM
         product: FivePMKit
+      - package: FivePM
+        product: FivePMWidgetUI
       - target: FivePMWidget
     settings:
       base:

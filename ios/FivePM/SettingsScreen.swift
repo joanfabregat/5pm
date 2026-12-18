@@ -8,12 +8,16 @@ struct SettingsScreen: View {
     @ObservedObject var notifier: Notifier
     @ObservedObject var cloud: CloudSync
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
+    @AppStorage(LiveActivities.key) private var showsLiveActivity = true
 
     var body: some View {
         NavigationStack {
             Form {
+                screen
                 day
                 notifications
+                liveActivity
                 if CloudSync.isAvailable { sync }
                 about
             }
@@ -22,6 +26,30 @@ struct SettingsScreen: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
+        }
+    }
+
+    private var screen: some View {
+        Section {
+            Picker("Design", selection: $design) {
+                ForEach(ScreenDesign.allCases, id: \.self) { Text($0.name) }
+            }
+            .pickerStyle(.segmented)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets())
+        } header: {
+            Text("Screen")
+        }
+    }
+
+    private var liveActivity: some View {
+        Section {
+            Toggle(isOn: $showsLiveActivity) {
+                Text("Live Activity")
+                Text("The time left on the Lock Screen and in the Dynamic Island")
+            }
+        } footer: {
+            Text("It starts when you open 5pm on a working day. iOS ends Live Activities after 8 hours.")
         }
     }
 

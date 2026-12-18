@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
     let settings: SettingsStore
     let cloud: CloudSync
     let notifier: Notifier
+    let liveActivities: LiveActivities
     private var subscriptions: Set<AnyCancellable> = []
 
     init() {
@@ -33,8 +34,10 @@ final class AppModel: ObservableObject {
         settings = SettingsStore()
         cloud = CloudSync(settings: settings)
         notifier = Notifier(settings: settings)
+        liveActivities = LiveActivities(settings: settings)
         notifier.start()
         cloud.start()
+        liveActivities.start()
         // @Published fires before the value is stored, so let the store write it first. The widgets read it from
         // the app group, also when another device changed it.
         settings.$target.combineLatest(settings.$dayStart, settings.$countsOvertime)
@@ -49,8 +52,10 @@ final class AppModel: ObservableObject {
     }
 
     /// The user may have allowed notifications in Settings meanwhile, and a push from iCloud may have been lost.
+    /// The Live Activity can only start while the app is open.
     func becameActive() {
         notifier.retryIfBlocked()
         cloud.fetch()
+        liveActivities.refresh()
     }
 }

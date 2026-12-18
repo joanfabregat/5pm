@@ -2,12 +2,14 @@ import FivePMCore
 import FivePMKit
 import SwiftUI
 
-/// The app's one screen: the time left, and under it the day's arc and the week.
+/// The app's one screen: the time left, and under it the day's arc and the week, in the colours of the Sunset
+/// widget. The arc's horizon is the line between the sky and the sea.
 struct CountdownScreen: View {
     @ObservedObject var settings: SettingsStore
     let notifier: Notifier
     let cloud: CloudSync
     @State private var showsSettings = false
+    @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
 
     /// Just after the start of every minute. The reference date is on a minute boundary.
     private let everyMinute = PeriodicTimelineSchedule(from: Date(timeIntervalSinceReferenceDate: 0.1), by: 60)
@@ -16,55 +18,82 @@ struct CountdownScreen: View {
         GeometryReader { geometry in
             let size = geometry.size
             TimelineView(everyMinute) { context in
-                let day = Day(settings: settings, date: context.date)
-                if size.width > size.height * 1.2 {
-                    HStack(spacing: 40) {
-                        timeLeft(day, width: size.width / 2)
-                        sky(day).frame(maxWidth: 520)
-                    }
-                    .padding(.horizontal, 40)
+                let date = context.date
+                if design == .sunset {
+                    SunsetLayout(settings: settings, date: date)
                 } else {
-                    VStack(spacing: 0) {
-                        Spacer()
-                        timeLeft(day, width: size.width)
-                        Spacer()
-                        sky(day).frame(maxWidth: 520)
-                        Spacer().frame(height: size.height * 0.08)
-                    }
-                    .padding(.horizontal, 24)
+                    arcLayout(Day(settings: settings, date: date), size: size)
                 }
             }
-            .frame(width: size.width, height: size.height)
         }
         .overlay(alignment: .topTrailing) {
             Button { showsSettings = true } label: {
                 Image(systemName: "gearshape")
                     .font(.title2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.8))
                     .padding(16)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Settings")
         }
+        .preferredColorScheme(.dark)  // Light status bar over the sky.
         .sheet(isPresented: $showsSettings) {
             SettingsScreen(settings: settings, notifier: notifier, cloud: cloud)
+                .preferredColorScheme(nil)
         }
+    }
+
+    /// The time over the day's arc, in the sky, with the sea under the arc's horizon.
+    private func arcLayout(_ day: Day, size: CGSize) -> some View {
+        let palette = Palette(day)
+        return Group {
+            if size.width > size.height * 1.2 {
+                HStack(spacing: 40) {
+                    timeLeft(day, palette, width: size.width / 2)
+                    sky(day, palette).frame(maxWidth: 520)
+                }
+                .padding(.horizontal, 40)
+            } else {
+                VStack(spacing: 0) {
+                    Spacer()
+                    timeLeft(day, palette, width: size.width)
+                    Spacer()
+                    sky(day, palette).frame(maxWidth: 520)
+                    Spacer().frame(height: size.height * 0.08)
+                }
+                .padding(.horizontal, 24)
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .backgroundPreferenceValue(HorizonKey.self) { horizon in
+            GeometryReader { proxy in
+                // DayArc draws its horizon 16 points above its bottom, times its scale.
+                let y = horizon.map { proxy[$0].y - 16 * 1.5 } ?? proxy.size.height * 0.75
+                VStack(spacing: 0) {
+                    palette.sky.frame(height: max(0, y))
+                    palette.sea
+                }
+            }
+            .ignoresSafeArea()
+        }
+        .animation(.easeInOut(duration: 1), value: palette.isNight)
     }
 
     /// "07:19" over "until 5:00 PM", as large as the width allows. Overtime is narrower, to leave room for the
     /// minus sign.
-    private func timeLeft(_ day: Day, width: CGFloat) -> some View {
+    private func timeLeft(_ day: Day, _ palette: Palette, width: CGFloat) -> some View {
         let digits = min(max(64, width * (day.countdown.isOvertime ? 0.27 : 0.32)), 224)
         let caption = min(max(17, digits * 0.17), 32)
         return VStack(spacing: 6) {
             Text(day.countdown.label)
                 .font(SpaceGrotesk.font(size: digits, weight: 700, tabularDigits: true))
                 .tracking(digits * -0.025)
+                .foregroundStyle(.white)
                 .frame(height: digits)
             Text(day.isDayOff ? "Day off" : day.countdown.caption)
                 .font(SpaceGrotesk.font(size: caption, weight: 400))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.caption)
         }
         .lineLimit(1)
         .minimumScaleFactor(0.5)
@@ -72,17 +101,58 @@ struct CountdownScreen: View {
     }
 
     /// The sun on its way from the start of the day to the target, and the working days.
-    private func sky(_ day: Day) -> some View {
+    private func sky(_ day: Day, _ palette: Palette) -> some View {
         VStack(spacing: 20) {
             DayArc(
                 progress: day.progress, isOvertime: day.countdown.isOvertime, isDayOff: day.isDayOff,
-                start: settings.dayStart.label, end: settings.target.label, scale: 1.5
+                start: settings.dayStart.label, end: settings.target.label, scale: 1.5, colors: palette.arc
             ) { EmptyView() }
-            .aspectRatio(2.2, contentMode: .fit)
+            .aspectRatio(1.85, contentMode: .fit)
+            .anchorPreference(key: HorizonKey.self, value: .bottom) { $0 }
             .accessibilityHidden(true)
-            WeekStrip(workingDays: settings.workingDays, today: day.weekday, scale: 1.5)
+            WeekStrip(workingDays: settings.workingDays, today: day.weekday, scale: 1.5, colors: palette.arc)
                 .accessibilityHidden(true)
         }
+    }
+}
+
+/// Where the arc's frame ends, to put the sea under its horizon.
+private struct HorizonKey: PreferenceKey {
+    static let defaultValue: Anchor<CGPoint>? = nil
+    static func reduce(value: inout Anchor<CGPoint>?, nextValue: () -> Anchor<CGPoint>?) {
+        value = value ?? nextValue()
+    }
+}
+
+/// The Sunset widget's colours: the day's sky and sea, or the night's when the day is over or yet to come.
+private struct Palette {
+    let isNight: Bool
+    let sky: LinearGradient
+    let sea: Color
+    let caption: Color
+    let arc: SkyColors
+
+    init(_ day: Day) {
+        isNight = day.progress == nil
+        let light = isNight ? Color(hex: 0xDCDDF2) : Color(hex: 0xFFE3A3)
+        let deep = isNight ? Color(hex: 0x15173A) : Color(hex: 0x4B2545)
+        // A little lighter near the horizon, where the sun sets.
+        sky = LinearGradient(
+            colors: isNight
+                ? [Color(hex: 0x1E2148), Color(hex: 0x2E3366)] : [Color(hex: 0xA63E25), Color(hex: 0xC9552F)],
+            startPoint: .top, endPoint: .bottom)
+        sea = deep
+        caption = Color(hex: 0xFFF1E3).opacity(0.85)
+        arc = SkyColors(
+            sun: light, line: .white.opacity(0.35), label: Color(hex: 0xFFF1E3).opacity(0.75), text: .white,
+            dayFill: .white.opacity(0.12), onSun: deep)
+    }
+}
+
+private extension Color {
+    init(hex: Int) {
+        self.init(
+            red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
 }
 
