@@ -39,7 +39,8 @@ private func label(_ date: Date, _ target: TargetTime = TargetTime(), overtime: 
     #expect(TargetTime().label(in: us) == "5:00 PM")
     #expect(TargetTime().label(in: us24) == "17:00")
     #expect(TargetTime(hour: 9, minute: 30).label(in: Locale(identifier: "fr_FR")) == "09:30")
-    #expect(TargetTime.choices.count == 48)
+    #expect(TargetTime.choices.count == 96)
+    #expect(TargetTime.choices[69] == TargetTime(hour: 17, minute: 15))
 }
 @Test func tracksTheDay() {
     let start = TargetTime(hour: 9)
@@ -65,17 +66,37 @@ private func label(_ date: Date, _ target: TargetTime = TargetTime(), overtime: 
     #expect(labels(at(18, 5)) == ["\u{2212}01:05", "\u{2212}1h 5m", "\u{2212}1h", ""])
 }
 
+@Test func snapsToQuarterHours() {
+    #expect(TargetTime(hour: 17, minute: 7).snapped() == TargetTime(hour: 17))
+    #expect(TargetTime(hour: 17, minute: 8).snapped() == TargetTime(hour: 17, minute: 15))
+    #expect(TargetTime(hour: 23, minute: 55).snapped() == TargetTime(hour: 0))
+    #expect(TargetTime(hour: 17).snapped(1) == TargetTime(hour: 17, minute: 15))
+    #expect(TargetTime(hour: 17, minute: 7).snapped(1) == TargetTime(hour: 17, minute: 15))
+    #expect(TargetTime(hour: 17).snapped(-1) == TargetTime(hour: 16, minute: 45))
+    #expect(TargetTime(hour: 17, minute: 7).snapped(-1) == TargetTime(hour: 17))
+    #expect(TargetTime(hour: 0).snapped(-1) == TargetTime(hour: 23, minute: 45))
+}
+
 @Test func remindsOnWorkingDays() {
+    func times(_ target: TargetTime, before: Int, days: Set<Int>) -> [DateComponents] {
+        Reminder.all(for: target, minutesBefore: before, workingDays: days).map(\.time)
+    }
+    #expect(times(TargetTime(), before: 0, days: Set(1...7)) == [DateComponents(hour: 17, minute: 0)])
+    #expect(times(TargetTime(), before: 15, days: Set(2...6))
+        == (2...6).map { DateComponents(hour: 16, minute: 45, weekday: $0) })
+    // The warning for Monday at midnight comes on Sunday, and Sunday's on Saturday.
+    #expect(times(TargetTime(hour: 0), before: 15, days: [1, 2, 4])
+        == [1, 3, 7].map { DateComponents(hour: 23, minute: 45, weekday: $0) })
+    #expect(times(TargetTime(), before: 0, days: []).isEmpty)
+}
+
+@Test func readsWorkingDays() {
     var calendar = utc
     calendar.locale = Locale(identifier: "en_US")  // Weekends are Saturday (7) and Sunday (1).
-    func times(_ target: TargetTime, before: Int, workingDaysOnly: Bool) -> [DateComponents] {
-        Reminder.all(for: target, minutesBefore: before, workingDaysOnly: workingDaysOnly, calendar: calendar)
-            .map(\.time)
-    }
-    #expect(times(TargetTime(), before: 0, workingDaysOnly: false) == [DateComponents(hour: 17, minute: 0)])
-    #expect(times(TargetTime(), before: 15, workingDaysOnly: true)
-        == (2...6).map { DateComponents(hour: 16, minute: 45, weekday: $0) })
-    // The warning for Monday at midnight comes on Sunday.
-    #expect(times(TargetTime(hour: 0), before: 15, workingDaysOnly: true)
-        == (1...5).map { DateComponents(hour: 23, minute: 45, weekday: $0) })
+    let defaults = UserDefaults(suiteName: "days-\(UUID())")!
+    #expect(SettingsStore.workingDays(in: defaults, calendar: calendar) == Set(1...7))
+    defaults.set(true, forKey: "workingDaysOnly")
+    #expect(SettingsStore.workingDays(in: defaults, calendar: calendar) == Set(2...6))
+    defaults.set([1, 4, 9], forKey: "workingDays")
+    #expect(SettingsStore.workingDays(in: defaults, calendar: calendar) == [1, 4])
 }

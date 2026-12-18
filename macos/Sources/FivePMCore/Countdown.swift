@@ -43,8 +43,29 @@ public struct TargetTime: Hashable, Sendable {
         return String(format: "%d:%02d %@", displayHour, minute, hour >= 12 ? "PM" : "AM")
     }
 
-    /// Every half hour of the day, as offered in Settings.
-    public static let choices = (0..<48).map { TargetTime(hour: $0 / 2, minute: $0 % 2 * 30) }
+    /// The step between the times offered in Settings, in minutes.
+    public static let step = 15
+
+    /// Every quarter hour of the day, as offered in Settings.
+    public static let choices = stride(from: 0, to: 24 * 60, by: step).map { TargetTime(minuteOfDay: $0) }
+
+    /// Minutes since midnight.
+    public var minuteOfDay: Int { hour * 60 + minute }
+
+    /// A time from minutes since midnight, wrapping around the day.
+    public init(minuteOfDay: Int) {
+        let minutes = (minuteOfDay % (24 * 60) + 24 * 60) % (24 * 60)
+        self.init(hour: minutes / 60, minute: minutes % 60)
+    }
+
+    /// This time moved to the nearest quarter hour, or to the next or previous one with `direction`.
+    public func snapped(_ direction: Int = 0) -> TargetTime {
+        let step = Self.step
+        let base = direction == 0
+            ? (minuteOfDay + step / 2) / step * step
+            : direction > 0 ? (minuteOfDay / step + 1) * step : (minuteOfDay + step - 1) / step * step - step
+        return TargetTime(minuteOfDay: base)
+    }
 }
 
 /// Time left until a target or, as overtime, passed since it. Rounded down to the minute.

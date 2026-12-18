@@ -5,12 +5,65 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
     public var targetHour, targetMinute: Int
     public var dayStartHour, dayStartMinute: Int
     public var countsOvertime: Bool
-    public var workingDaysOnly: Bool
+    /// Weekdays from 1, Sunday, to 7, Saturday.
+    public var workingDays: [Int]
     public var notifiesAtTarget: Bool
     public var warningMinutes: Int
     public var menuBarIcon: String
     public var menuBarTime: String
     public var menuBarColors: Bool
+
+    public init(
+        targetHour: Int, targetMinute: Int, dayStartHour: Int, dayStartMinute: Int, countsOvertime: Bool,
+        workingDays: [Int], notifiesAtTarget: Bool, warningMinutes: Int, menuBarIcon: String, menuBarTime: String,
+        menuBarColors: Bool
+    ) {
+        (self.targetHour, self.targetMinute, self.dayStartHour, self.dayStartMinute) =
+            (targetHour, targetMinute, dayStartHour, dayStartMinute)
+        (self.countsOvertime, self.workingDays, self.notifiesAtTarget, self.warningMinutes) =
+            (countsOvertime, workingDays, notifiesAtTarget, warningMinutes)
+        (self.menuBarIcon, self.menuBarTime, self.menuBarColors) = (menuBarIcon, menuBarTime, menuBarColors)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case targetHour, targetMinute, dayStartHour, dayStartMinute, countsOvertime, workingDays, notifiesAtTarget
+        case warningMinutes, menuBarIcon, menuBarTime, menuBarColors
+        /// Beta 8 and before had a switch instead of days.
+        case workingDaysOnly
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let days = try c.decodeIfPresent([Int].self, forKey: .workingDays)
+            ?? (try c.decodeIfPresent(Bool.self, forKey: .workingDaysOnly) == true
+                ? SettingsStore.weekdays().sorted() : Array(1...7))
+        self.init(
+            targetHour: try c.decode(Int.self, forKey: .targetHour),
+            targetMinute: try c.decode(Int.self, forKey: .targetMinute),
+            dayStartHour: try c.decode(Int.self, forKey: .dayStartHour),
+            dayStartMinute: try c.decode(Int.self, forKey: .dayStartMinute),
+            countsOvertime: try c.decode(Bool.self, forKey: .countsOvertime), workingDays: days,
+            notifiesAtTarget: try c.decode(Bool.self, forKey: .notifiesAtTarget),
+            warningMinutes: try c.decode(Int.self, forKey: .warningMinutes),
+            menuBarIcon: try c.decode(String.self, forKey: .menuBarIcon),
+            menuBarTime: try c.decode(String.self, forKey: .menuBarTime),
+            menuBarColors: try c.decode(Bool.self, forKey: .menuBarColors))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(targetHour, forKey: .targetHour)
+        try c.encode(targetMinute, forKey: .targetMinute)
+        try c.encode(dayStartHour, forKey: .dayStartHour)
+        try c.encode(dayStartMinute, forKey: .dayStartMinute)
+        try c.encode(countsOvertime, forKey: .countsOvertime)
+        try c.encode(workingDays, forKey: .workingDays)
+        try c.encode(notifiesAtTarget, forKey: .notifiesAtTarget)
+        try c.encode(warningMinutes, forKey: .warningMinutes)
+        try c.encode(menuBarIcon, forKey: .menuBarIcon)
+        try c.encode(menuBarTime, forKey: .menuBarTime)
+        try c.encode(menuBarColors, forKey: .menuBarColors)
+    }
 
     /// What to do with the settings found in iCloud.
     public enum Decision: Equatable, Sendable { case apply, send, nothing }

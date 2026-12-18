@@ -52,8 +52,10 @@ private struct GeneralSettings: View {
     private var form: some View {
         Form {
             Section {
-                timePicker(selection: $settings.target) { Text("Target time") }
-                timePicker(selection: $settings.dayStart) {
+                LabeledContent("Target time") { TimeField(time: $settings.target, name: "Target time") }
+                LabeledContent {
+                    TimeField(time: $settings.dayStart, name: "Day starts at")
+                } label: {
                     Text("Day starts at")
                     Text("For the sun, moon and pie")
                 }
@@ -61,9 +63,11 @@ private struct GeneralSettings: View {
                     Text("Count overtime")
                     Text("Goes negative after the target, until midnight")
                 }
-                Toggle(isOn: $settings.workingDaysOnly) {
-                    Text("Working days only")
-                    Text("Dimmed menu bar, no notifications at weekends")
+                LabeledContent {
+                    WorkingDaysPicker(days: $settings.workingDays)
+                } label: {
+                    Text("Working days")
+                    Text("Other days, the menu bar dims and notifications stay quiet")
                 }
             }
             if CloudSync.isAvailable {
@@ -93,16 +97,6 @@ private struct GeneralSettings: View {
                     }
                 }
             }
-        }
-    }
-
-    private func timePicker(
-        selection: Binding<TargetTime>, @ViewBuilder label: () -> some View
-    ) -> some View {
-        Picker(selection: selection) {
-            ForEach(TargetTime.choices, id: \.self) { Text($0.label) }
-        } label: {
-            label()
         }
     }
 }
