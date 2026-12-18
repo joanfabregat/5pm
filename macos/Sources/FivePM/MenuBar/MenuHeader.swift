@@ -12,56 +12,37 @@ final class MenuHeaderModel: ObservableObject {
     @Published var today = 1
 }
 
-/// The time left, the day from its start to the target, and the week, with today in orange.
+/// The time left under the day's arc, where the sun goes from the day's start to the target, and the week.
 struct MenuHeader: View {
     @ObservedObject var model: MenuHeaderModel
     private let calendar = Calendar.current
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+        VStack(spacing: 6) {
+            DayArc(progress: model.progress, isOvertime: model.countdown.isOvertime, isDayOff: isDayOff) {
                 Text(model.countdown.label)
-                    .font(.system(size: 22, weight: .medium).monospacedDigit())
-                Spacer()
-                Text(isDayOff ? "Day off" : model.countdown.caption)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 34, weight: .medium).monospacedDigit())
             }
-            timeline
-            week
-        }
-        .padding(.horizontal, 14)
-        .padding(.top, 8)
-        .padding(.bottom, 6)
-        .frame(width: 240)
-        .accessibilityElement(children: .combine)
-    }
-
-    private var isDayOff: Bool { !model.workingDays.contains(model.today) }
-
-    /// From the day's start to the target, filled up to now.
-    private var timeline: some View {
-        let filled = model.progress ?? (model.countdown.isOvertime ? 1 : 0)
-        return VStack(spacing: 4) {
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.secondary.opacity(0.2))
-                    Capsule().fill(isDayOff ? Color.secondary : Color.orange)
-                        .frame(width: max(8, proxy.size.width * filled))
-                }
-            }
-            .frame(height: 6)
-            HStack(spacing: 3) {
-                Image(systemName: "sun.max")
+            .frame(height: 96)
+            HStack {
                 Text(model.dayStart.label)
                 Spacer()
-                Image(systemName: "moon")
+                Text(isDayOff ? "Day off" : model.countdown.caption)
+                Spacer()
                 Text(model.countdown.target.label)
             }
             .font(.system(size: 10))
             .foregroundStyle(.secondary)
+            week.padding(.top, 4)
         }
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .frame(width: 260)
+        .accessibilityElement(children: .combine)
     }
+
+    private var isDayOff: Bool { !model.workingDays.contains(model.today) }
 
     /// One letter per day, in the order of the Mac's region: today in orange, days off dimmed.
     private var week: some View {
@@ -76,6 +57,62 @@ struct MenuHeader: View {
                     .background(
                         RoundedRectangle(cornerRadius: 4)
                             .fill(isToday ? Color.orange : isOn ? Color.secondary.opacity(0.15) : Color.clear))
+            }
+        }
+    }
+}
+
+/// Half an ellipse over a horizon. During the day the sun climbs from the left end and sets at the right one,
+/// filling the arc behind it. Before the day starts and in overtime, a moon sits at the matching end.
+private struct DayArc<Label: View>: View {
+    let progress: Double?
+    let isOvertime: Bool
+    let isDayOff: Bool
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let center = CGPoint(x: size.width / 2, y: size.height - 4)
+            let radius = CGSize(width: size.width / 2 - 12, height: size.height - 16)
+            let shown = progress ?? (isOvertime ? 1 : 0)
+            let color = isDayOff ? Color.secondary : Color.orange
+            ZStack {
+                Path { $0.move(to: CGPoint(x: 0, y: center.y)); $0.addLine(to: CGPoint(x: size.width, y: center.y)) }
+                    .stroke(Color.secondary.opacity(0.35), lineWidth: 1)
+                Self.arc(center: center, radius: radius, to: 1)
+                    .stroke(Color.secondary.opacity(0.35), style: StrokeStyle(lineWidth: 2, dash: [3, 4]))
+                if shown > 0 {
+                    Self.arc(center: center, radius: radius, to: shown)
+                        .stroke(color, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                }
+                label.position(x: center.x, y: center.y - radius.height * 0.38)
+                if let progress {
+                    ZStack {
+                        Circle().fill(color.opacity(0.25)).frame(width: 22, height: 22)
+                        Circle().fill(color).frame(width: 14, height: 14)
+                    }
+                    .position(Self.point(center: center, radius: radius, at: progress))
+                } else {
+                    Image(systemName: "moon.fill")
+                        .font(.system(size: 14))
+                        .foregroundStyle(Color.secondary)
+                        .position(x: isOvertime ? size.width - 12 : 12, y: center.y - 22)
+                }
+            }
+        }
+    }
+
+    private static func point(center: CGPoint, radius: CGSize, at progress: Double) -> CGPoint {
+        let angle = Double.pi * (1 - progress)
+        return CGPoint(x: center.x + radius.width * cos(angle), y: center.y - radius.height * sin(angle))
+    }
+
+    private static func arc(center: CGPoint, radius: CGSize, to progress: Double) -> Path {
+        Path { path in
+            path.move(to: point(center: center, radius: radius, at: 0))
+            for step in 1...60 {
+                path.addLine(to: point(center: center, radius: radius, at: progress * Double(step) / 60))
             }
         }
     }
