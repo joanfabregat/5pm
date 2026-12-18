@@ -1,6 +1,7 @@
 name: TestFlight
 
-# Sends each version tag to App Store Connect, as a TestFlight build: the App Store is the only way 5pm ships.
+# Sends each version tag to App Store Connect, as TestFlight builds for the Mac and for iPhone and iPad: the App
+# Store is the only way 5pm ships, as one app for both.
 # Once Apple has processed it, the build goes to the external groups, such as the public beta, through Beta App
 # Review. The note testers see is macos/Resources/WhatToTest.txt.
 # Nothing is submitted for review: that stays a decision made by hand in App Store Connect. It can also be
@@ -22,6 +23,10 @@ concurrency: testflight
 
 jobs:
   upload:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [MAC_OS, IOS]
     runs-on: xcode-27
     timeout-minutes: 100
     env:
@@ -52,18 +57,23 @@ jobs:
           rm "$RUNNER_TEMP/certificates.p12"
           security find-identity -v "$keychain"
 
+      - name: Install XcodeGen
+        if: matrix.platform == 'IOS'
+        run: brew install xcodegen
+
       - name: Build and upload
         env:
           ASC_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           INPUT_VERSION: ${{ inputs.version }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           version="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
           export ASC_KEY="$RUNNER_TEMP/asc.p8" VERSION="$version" BUILD="$(git rev-list --count HEAD)" UPLOAD=1
           trap 'rm -f "$ASC_KEY"' EXIT
           printf '%s\n' "$ASC_KEY_P8" >"$ASC_KEY"
-          macos/scripts/store.sh
+          if [[ "$PLATFORM" == IOS ]]; then ios/scripts/store.sh; else macos/scripts/store.sh; fi
           # Then to the public beta and the other external groups.
           VERSION="${version%%-*}" macos/scripts/testflight.sh
 

@@ -1,0 +1,41 @@
+name: Build
+
+# Builds the Mac app and the iPhone and iPad app, and runs the tests, for each pull request. Nothing is signed
+# or uploaded: that is testflight.yml's job.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test
+        run: macos/scripts/test.sh
+
+      - name: Build the Mac app
+        run: ARCHS=arm64 macos/scripts/bundle.sh
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build the iPhone and iPad app
+        working-directory: ios
+        run: |
+          xcodegen generate
+          xcodebuild build -project FivePM.xcodeproj -scheme FivePM -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
