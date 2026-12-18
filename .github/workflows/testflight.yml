@@ -1,0 +1,68 @@
+name: TestFlight
+
+# Sends the App Store edition of each version tag to App Store Connect, as a TestFlight build. Nothing is
+# submitted for review: that stays a decision made by hand in App Store Connect. It runs apart from the GitHub
+# release, so that a problem here never holds that one up. It can also be started by hand, to try it out.
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to give the build, such as 2.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: testflight
+
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The build number is the number of commits.
+
+      # One file holds the key and both certificates: Apple Distribution signs the app, and Mac Installer
+      # Distribution the package.
+      - name: Import the certificates
+        env:
+          P12: ${{ secrets.APP_STORE_P12 }}
+          P12_PASSWORD: ${{ secrets.APP_STORE_P12_PASSWORD }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password="$(uuidgen)"
+          base64 -d <<<"$P12" >"$RUNNER_TEMP/certificates.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificates.p12" -k "$keychain" -P "$P12_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productbuild
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificates.p12"
+          security find-identity -v "$keychain"
+
+      - name: Build and upload
+        env:
+          ASC_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          version="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          export ASC_KEY="$RUNNER_TEMP/asc.p8" VERSION="$version" BUILD="$(git rev-list --count HEAD)" UPLOAD=1
+          trap 'rm -f "$ASC_KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" >"$ASC_KEY"
+          macos/scripts/store.sh
+
+      - name: Remove the certificates
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true

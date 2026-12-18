@@ -65,7 +65,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openAbout: { [weak self] in self?.showAbout(nil) })
         settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)
         if settings.mode == .window { showMainWindow(nil) }
+        #if Updater
+        // Only the GitHub edition counts launches: the App Store edition collects no data at all.
         trackLaunch()
+        #endif
     }
 
     private func apply(_ mode: AppMode) {
