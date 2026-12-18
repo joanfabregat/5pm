@@ -8,10 +8,15 @@ import WidgetKit
 struct FivePMApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Welcome.key) private var needsWelcome = false
 
     var body: some Scene {
         WindowGroup {
-            CountdownScreen(settings: model.settings, notifier: model.notifier, cloud: model.cloud)
+            if needsWelcome {
+                WelcomeScreen(settings: model.settings) { withAnimation { needsWelcome = false } }
+            } else {
+                CountdownScreen(settings: model.settings, notifier: model.notifier, cloud: model.cloud)
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.becameActive() }
@@ -32,6 +37,7 @@ final class AppModel: ObservableObject {
     init() {
         SpaceGrotesk.register()
         settings = SettingsStore()
+        Welcome.prepare(settings: settings)
         cloud = CloudSync(settings: settings)
         notifier = Notifier(settings: settings)
         liveActivities = LiveActivities(settings: settings)

@@ -28,13 +28,15 @@ public struct SunsetScene: View {
     private let theme = Theme()
     /// The whole screen of the iPhone app: the sun rises higher and stays smaller.
     private var isScreen = false
+    private var colors: SunsetColors?
 
     init(entry: CountdownEntry) { self.entry = entry }
 
-    /// The scene at `date`, filling the screen of the iPhone and iPad app.
-    public init(date: Date, target: TargetTime, dayStart: TargetTime) {
+    /// The scene at `date`, filling the screen of the iPhone and iPad app, in its `colors`.
+    public init(date: Date, target: TargetTime, dayStart: TargetTime, colors: SunsetColors) {
         entry = CountdownEntry(date: date, target: target, dayStart: dayStart)
         isScreen = true
+        self.colors = colors
     }
 
     public var body: some View {
@@ -48,14 +50,15 @@ public struct SunsetScene: View {
             let top = size.height * (isScreen ? 0.42 : wide ? 0.3 : 0.6)
             let y = top + (horizon + radius * 0.5 - top) * (progress ?? 0)
             let x = size.width * (isScreen ? (size.width > size.height ? 0.78 : 0.68) : wide ? 0.8 : 0.74)
-            let light = theme.isFullColor ? Color(hex: progress == nil ? 0xDCDDF2 : 0xFFE3A3) : .primary
+            let colors = colors ?? (progress == nil ? .night : .day)
+            let light = theme.isFullColor ? colors.sun : .primary
 
             ZStack(alignment: .topLeading) {
-                if theme.isFullColor { Color(hex: progress == nil ? 0x262A55 : 0xB5462A) }
+                if theme.isFullColor { colors.sky }
                 ZStack {
                     Circle().fill(light).widgetAccentable()
                     if theme.isFullColor { SleepyFace().stroke(
-                        Color(hex: progress == nil ? 0x262A55 : 0x7A3B69),
+                        colors.face,
                         style: StrokeStyle(lineWidth: radius * 0.1, lineCap: .round)) }
                 }
                 .frame(width: radius * 2, height: radius * 2)
@@ -63,7 +66,7 @@ public struct SunsetScene: View {
                 .mask(alignment: .top) { Rectangle().frame(height: horizon) }
                 Group {
                     if theme.isFullColor {
-                        Color(hex: progress == nil ? 0x15173A : 0x4B2545)
+                        colors.sea
                     } else {
                         Color.primary.opacity(0.2).frame(height: 2)
                     }
@@ -78,6 +81,20 @@ public struct SunsetScene: View {
             }
         }
     }
+}
+
+/// The colours of the Sunset scene.
+public struct SunsetColors: Sendable {
+    let sky, sea, sun, face: Color
+
+    public init(sky: Color, sea: Color, sun: Color, face: Color) {
+        (self.sky, self.sea, self.sun, self.face) = (sky, sea, sun, face)
+    }
+
+    static let day = SunsetColors(
+        sky: Color(hex: 0xB5462A), sea: Color(hex: 0x4B2545), sun: Color(hex: 0xFFE3A3), face: Color(hex: 0x7A3B69))
+    static let night = SunsetColors(
+        sky: Color(hex: 0x262A55), sea: Color(hex: 0x15173A), sun: Color(hex: 0xDCDDF2), face: Color(hex: 0x262A55))
 }
 
 /// The icon's closed eyes and smile.
