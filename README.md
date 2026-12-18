@@ -66,7 +66,7 @@ How releases are built and published is described in [RELEASING.md](.github/RELE
 
 ## Privacy
 
-5pm collects no data. Your settings stay on your Mac and in your own iCloud. See the [privacy policy](PRIVACY.md).
+5pm collects no data. Your settings stay on your Mac and in your own iCloud. See the [privacy policy](https://5pm.joanfabregat.com/privacy).
 
 ## License
 
