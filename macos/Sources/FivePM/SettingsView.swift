@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A standard settings window: it fits its content, and changes apply at once.
 final class SettingsWindow: NSWindow {
-    init(settings: SettingsStore, updater: Updater, notifier: Notifier, cloud: CloudSync) {
+    init(settings: SettingsStore, notifier: Notifier, cloud: CloudSync) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isRestorable = false
@@ -12,7 +12,7 @@ final class SettingsWindow: NSWindow {
         let tabs = NSTabViewController()
         tabs.tabStyle = .toolbar
         tabs.tabViewItems = [
-            Self.tab("General", "gearshape", GeneralSettings(settings: settings, updater: updater, cloud: cloud)),
+            Self.tab("General", "gearshape", GeneralSettings(settings: settings, cloud: cloud)),
             Self.tab("Window", "macwindow", WindowSettings(settings: settings)),
             Self.tab("Menu Bar", "menubar.rectangle", MenuBarSettings(settings: settings)),
             Self.tab("Notifications", "bell", NotificationSettings(settings: settings, notifier: notifier)),
@@ -38,7 +38,6 @@ final class SettingsWindow: NSWindow {
 
 private struct GeneralSettings: View {
     @ObservedObject var settings: SettingsStore
-    @ObservedObject var updater: Updater
     @ObservedObject var cloud: CloudSync
 
     var body: some View {
@@ -49,11 +48,22 @@ private struct GeneralSettings: View {
         }
     }
 
+    /// On when some days are off. Turning it on starts from the days outside the weekend.
+    private var workingDaysOnly: Binding<Bool> {
+        Binding {
+            settings.workingDays.count < 7
+        } set: { isOn in
+            settings.workingDays = isOn ? SettingsStore.weekdays() : Set(1...7)
+        }
+    }
+
     private var form: some View {
         Form {
             Section {
-                timePicker(selection: $settings.target) { Text("Target time") }
-                timePicker(selection: $settings.dayStart) {
+                LabeledContent("Target time") { TimeField(time: $settings.target, name: "Target time") }
+                LabeledContent {
+                    TimeField(time: $settings.dayStart, name: "Day starts at")
+                } label: {
                     Text("Day starts at")
                     Text("For the sun, moon and pie")
                 }
@@ -61,9 +71,24 @@ private struct GeneralSettings: View {
                     Text("Count overtime")
                     Text("Goes negative after the target, until midnight")
                 }
-                Toggle(isOn: $settings.workingDaysOnly) {
-                    Text("Working days only")
-                    Text("Dimmed menu bar, no notifications at weekends")
+                // One row: the switch, and once it is on, the days right under it.
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Working days only")
+                        Spacer()
+                        Toggle("Working days only", isOn: workingDaysOnly)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                    }
+                    if workingDaysOnly.wrappedValue {
+                        HStack {
+                            Text("Days off: dimmed timer,\nno notifications")
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            WorkingDaysPicker(days: $settings.workingDays)
+                        }
+                    }
                 }
             }
             if CloudSync.isAvailable {
@@ -74,35 +99,6 @@ private struct GeneralSettings: View {
                     }
                 }
             }
-            if updater.isEnabled {
-                Section {
-                    LabeledContent {
-                        if updater.availableVersion != nil {
-                            Button("Update…", action: updater.installUpdate).buttonStyle(.borderedProminent)
-                        } else {
-                            Button("Check for Updates") { updater.check(showsResult: true) }
-                                .disabled(updater.status == .checking)
-                        }
-                    } label: {
-                        Text("Version \(Bundle.main.shortVersion)")
-                        if let status = updater.statusText { Text(status) }
-                    }
-                    Toggle(isOn: $settings.checksForUpdates) {
-                        Text("Check for updates automatically")
-                        Text("Once a day, in the background")
-                    }
-                }
-            }
-        }
-    }
-
-    private func timePicker(
-        selection: Binding<TargetTime>, @ViewBuilder label: () -> some View
-    ) -> some View {
-        Picker(selection: selection) {
-            ForEach(TargetTime.choices, id: \.self) { Text($0.label) }
-        } label: {
-            label()
         }
     }
 }

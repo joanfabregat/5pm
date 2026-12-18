@@ -5,24 +5,19 @@ import WidgetKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let settings: SettingsStore = {
-        LegacySettings.importOnFirstLaunch()
-        return SettingsStore()
-    }()
-    private lazy var updater = Updater(settings: settings)
+    private let settings = SettingsStore()
     private lazy var cloud = CloudSync(settings: settings)
     private var mainWindow: MainWindow?
     private lazy var notifier = Notifier(settings: settings)
     private lazy var settingsWindow = SettingsWindow(
-        settings: settings, updater: updater, notifier: notifier, cloud: cloud)
-    private lazy var aboutWindow = AboutWindow(updater: updater)
+        settings: settings, notifier: notifier, cloud: cloud)
+    private lazy var aboutWindow = AboutWindow()
     private var menuBar: MenuBarController?
     private var subscriptions: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         SpaceGrotesk.register()
         NSApp.mainMenu = makeMainMenu()
-        updater.start()
         notifier.start()
         cloud.start()
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
@@ -31,20 +26,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let window = MainWindow(
             defaults: settings.defaults,
-            rootView: MainView(settings: settings, updater: updater) { [weak self] in self?.showSettings(nil) }
+            rootView: MainView(settings: settings) { [weak self] in self?.showSettings(nil) }
         )
         window.delegate = self
         mainWindow = window
-        settings.$alwaysOnTop.combineLatest(settings.$mode, updater.$isInstalling)
-            .sink { [weak self] onTop, mode, isInstalling in
+        settings.$alwaysOnTop.combineLatest(settings.$mode)
+            .sink { [weak self] onTop, mode in
                 window.staysOnTop = onTop
                 // Above the main window, and in menu bar mode above everything: without a Dock icon there is no
                 // way back to a window that ends up behind others.
                 for window in [self?.settingsWindow, self?.aboutWindow] {
                     window?.level = onTop || mode == .menuBar ? .floating : .normal
                 }
-                // Sparkle's windows do not float, so they would open behind ours.
-                if isInstalling { for window in NSApp.windows where window.level == .floating { window.level = .normal } }
             }
             .store(in: &subscriptions)
         // @Published fires before the value is stored, so let the store write it first.
@@ -59,16 +52,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &subscriptions)
 
         menuBar = MenuBarController(
-            settings: settings, updater: updater,
+            settings: settings,
             openWindow: { [weak self] in self?.showMainWindow(nil) },
             openSettings: { [weak self] in self?.showSettings(nil) },
             openAbout: { [weak self] in self?.showAbout(nil) })
         settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)
         if settings.mode == .window { showMainWindow(nil) }
-        #if Updater
-        // Only the GitHub edition counts launches: the App Store edition collects no data at all.
-        trackLaunch()
-        #endif
     }
 
     private func apply(_ mode: AppMode) {
@@ -116,13 +105,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         settings.mode == .window ? showMainWindow(nil) : showSettings(nil)
         return false
-    }
-
-    /// Counts launches of released versions; development builds are 0.0.0.
-    private func trackLaunch() {
-        guard Bundle.main.shortVersion != "0.0.0" else { return }
-        let url = URL(string: "https://umami.ffinfra.com/p/AGbhDKfG6?t=\(Int(Date.now.timeIntervalSince1970 * 1000))")!
-        URLSession.shared.dataTask(with: URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)).resume()
     }
 }
 

@@ -1,20 +1,24 @@
 import AppKit
 import Combine
 import FivePMCore
+import SwiftUI
 
 /// Shows the countdown in the menu bar: always in menu bar mode, and as an option in window mode.
 @MainActor
 final class MenuBarController: NSObject {
     private let settings: SettingsStore
-    private let updater: Updater
     private let openWindow: () -> Void
     private let openSettings: () -> Void
     private let openAbout: () -> Void
-    private lazy var updateItem = item("", #selector(installUpdate))
-    private let updateSeparator = NSMenuItem.separator()
-    private let targetItem = NSMenuItem()
+    private let header = MenuHeaderModel()
+    private lazy var headerItem: NSMenuItem = {
+        let item = NSMenuItem()
+        let view = NSHostingView(rootView: MenuHeader(model: header))
+        view.frame.size = view.fittingSize
+        item.view = view
+        return item
+    }()
     private lazy var openItem = item("Open 5pm", #selector(open))
-    private lazy var hideItem = item("Hide from Menu Bar", #selector(hideFromMenuBar))
     private lazy var menu = makeMenu()
     private var settingsChanges: AnyCancellable?
 
@@ -24,11 +28,10 @@ final class MenuBarController: NSObject {
     private var clockChanges: AnyCancellable?
 
     init(
-        settings: SettingsStore, updater: Updater, openWindow: @escaping () -> Void,
+        settings: SettingsStore, openWindow: @escaping () -> Void,
         openSettings: @escaping () -> Void, openAbout: @escaping () -> Void
     ) {
         self.settings = settings
-        self.updater = updater
         self.openWindow = openWindow
         self.openSettings = openSettings
         self.openAbout = openAbout
@@ -36,7 +39,6 @@ final class MenuBarController: NSObject {
         update()
         // This fires before the values change, so wait until they have.
         settingsChanges = settings.objectWillChange
-            .merge(with: updater.$availableVersion.removeDuplicates().map { _ in })
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.update() }
     }
@@ -61,10 +63,6 @@ final class MenuBarController: NSObject {
                 .sink { [weak self] _ in self?.refresh() }
         }
         openItem.isHidden = settings.mode == .menuBar
-        hideItem.isHidden = settings.mode == .menuBar
-        updateItem.title = "Update to 5pm \(updater.availableVersion ?? "")…"
-        updateItem.isHidden = updater.availableVersion == nil
-        updateSeparator.isHidden = updateItem.isHidden
         refresh()
     }
 
@@ -80,18 +78,23 @@ final class MenuBarController: NSObject {
     private func refresh() {
         let now = Date()
         let countdown = Countdown(to: settings.target, from: now, overtime: settings.countsOvertime)
-        targetItem.title = "\(countdown.label) \(countdown.caption)"
+        let progress = settings.target.dayProgress(from: settings.dayStart, at: now)
+        header.countdown = countdown
+        header.dayStart = settings.dayStart
+        header.progress = progress
+        header.workingDays = settings.workingDays
+        header.today = Calendar.current.component(.weekday, from: now)
         if let button = statusItem?.button {
-            let isDayOff = settings.workingDaysOnly && Calendar.current.isDateInWeekend(now)
+            let isDayOff = !settings.isWorkingDay(now)
             button.show(
-                countdown, dayProgress: settings.target.dayProgress(from: settings.dayStart, at: now),
+                countdown, dayProgress: progress,
                 icon: settings.menuBarIcon, time: settings.menuBarTime,
-                colored: settings.menuBarColors && !isDayOff, hasUpdate: updater.availableVersion != nil)
+                colored: settings.menuBarColors && !isDayOff)
             button.appearsDisabled = isDayOff
         }
         let hours = countdown.hours == 0 ? "" : "\(count(countdown.hours, "hour")) "
         statusItem?.button?.setAccessibilityLabel(
-            "\(hours)\(count(countdown.minutes, "minute")) \(countdown.caption)\(updater.availableVersion == nil ? "" : ", update available")")
+            "\(hours)\(count(countdown.minutes, "minute")) \(countdown.caption)")
 
         // Targets are on whole minutes, so the value changes just after each one.
         let delay = 60 - now.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 60) + 0.01
@@ -111,28 +114,23 @@ final class MenuBarController: NSObject {
 
     private func makeMenu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(updateItem)
-        menu.addItem(updateSeparator)
-        menu.addItem(targetItem)  // Disabled, since it has no action.
-        menu.addItem(openItem)
-        menu.addItem(item("Settings…", #selector(showSettings)))
+        menu.addItem(headerItem)
         menu.addItem(.separator())
-        menu.addItem(hideItem)
+        menu.addItem(openItem)
+        menu.addItem(item("Settings…", #selector(showSettings), key: ","))
+        menu.addItem(.separator())
         menu.addItem(item("About 5pm", #selector(showAbout)))
-        menu.addItem(withTitle: "Quit 5pm", action: #selector(NSApplication.terminate), keyEquivalent: "").target = NSApp
+        menu.addItem(withTitle: "Quit 5pm", action: #selector(NSApplication.terminate), keyEquivalent: "q").target = NSApp
         return menu
     }
 
-    private func item(_ title: String, _ action: Selector) -> NSMenuItem {
-        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+    private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.target = self
         return item
     }
 
-    @objc private func installUpdate() { updater.installUpdate() }
     @objc private func open() { openWindow() }
     @objc private func showSettings() { openSettings() }
     @objc private func showAbout() { openAbout() }
-
-    @objc private func hideFromMenuBar() { settings.showInMenuBar = false }
 }

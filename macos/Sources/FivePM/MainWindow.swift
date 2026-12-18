@@ -84,7 +84,7 @@ extension NSRect {
     }
 }
 
-/// Lets the update button work under the title bar, where AppKit would drag the window instead.
+/// Lets buttons work under the title bar, where AppKit would drag the window instead.
 private final class ContentView<Content: View>: NSHostingView<Content> {
     override var mouseDownCanMoveWindow: Bool { false }
 }

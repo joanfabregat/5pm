@@ -78,9 +78,10 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(transparency, forKey: "transparency") }
     }
 
-    /// Whether weekends go without notifications and with a dimmed menu bar timer.
-    @Published public var workingDaysOnly: Bool {
-        didSet { defaults.set(workingDaysOnly, forKey: "workingDaysOnly") }
+    /// The days with a target, as weekdays from 1, Sunday, to 7, Saturday.
+    /// Other days go without notifications and with a dimmed menu bar timer.
+    @Published public var workingDays: Set<Int> {
+        didSet { defaults.set(workingDays.sorted(), forKey: "workingDays") }
     }
     @Published public var notifiesAtTarget: Bool {
         didSet { defaults.set(notifiesAtTarget, forKey: "notifiesAtTarget") }
@@ -104,21 +105,16 @@ public final class SettingsStore: ObservableObject {
     private var lastSynced: SyncedSettings?
     private var syncedWatch: AnyCancellable?
 
-    /// Whether the app looks for updates by itself.
-    @Published public var checksForUpdates: Bool {
-        didSet { defaults.set(checksForUpdates, forKey: "checksForUpdates") }
-    }
-
     public var reminders: [Reminder] {
         var minutes = notifiesAtTarget ? [0] : []
         if warningMinutes > 0 { minutes.append(warningMinutes) }
-        return minutes.flatMap { Reminder.all(for: target, minutesBefore: $0, workingDaysOnly: workingDaysOnly) }
+        return minutes.flatMap { Reminder.all(for: target, minutesBefore: $0, workingDays: workingDays) }
     }
 
     public var synced: SyncedSettings {
         SyncedSettings(
             targetHour: target.hour, targetMinute: target.minute, dayStartHour: dayStart.hour,
-            dayStartMinute: dayStart.minute, countsOvertime: countsOvertime, workingDaysOnly: workingDaysOnly,
+            dayStartMinute: dayStart.minute, countsOvertime: countsOvertime, workingDays: workingDays.sorted(),
             notifiesAtTarget: notifiesAtTarget, warningMinutes: warningMinutes, menuBarIcon: menuBarIcon.rawValue,
             menuBarTime: menuBarTime.rawValue, menuBarColors: menuBarColors)
     }
@@ -130,7 +126,7 @@ public final class SettingsStore: ObservableObject {
         let dayStart = TargetTime(hour: settings.dayStartHour, minute: settings.dayStartMinute)
         if TargetTime.choices.contains(dayStart) { self.dayStart = dayStart }
         countsOvertime = settings.countsOvertime
-        workingDaysOnly = settings.workingDaysOnly
+        if settings.workingDays.allSatisfy({ 1...7 ~= $0 }) { workingDays = Set(settings.workingDays) }
         notifiesAtTarget = settings.notifiesAtTarget
         if settings.warningMinutes >= 0, settings.warningMinutes <= 24 * 60 { warningMinutes = settings.warningMinutes }
         menuBarIcon = MenuBarIcon(rawValue: settings.menuBarIcon) ?? menuBarIcon
@@ -158,10 +154,9 @@ public final class SettingsStore: ObservableObject {
         menuBarIcon = defaults.string(forKey: "menuBarIcon").flatMap(MenuBarIcon.init) ?? .sun
         menuBarTime = defaults.string(forKey: "menuBarTime").flatMap(MenuBarTime.init) ?? .digits
         menuBarColors = defaults.bool(forKey: "menuBarColors")
-        workingDaysOnly = defaults.bool(forKey: "workingDaysOnly")
+        workingDays = Self.workingDays(in: defaults)
         notifiesAtTarget = defaults.bool(forKey: "notifiesAtTarget")
         warningMinutes = defaults.integer(forKey: "warningMinutes")
-        checksForUpdates = defaults.object(forKey: "checksForUpdates") as? Bool ?? true
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         syncsWithICloud = defaults.bool(forKey: "syncsWithICloud")
         lastSynced = synced
@@ -188,6 +183,28 @@ public final class SettingsStore: ObservableObject {
             hour: defaults.object(forKey: "targetHour") as? Int ?? 17,
             minute: defaults.object(forKey: "targetMinute") as? Int ?? 0
         )
+    }
+
+    /// Every day, or the days outside the weekend for those who had "Working days only" on in beta 8 or before.
+    nonisolated public static func workingDays(
+        in defaults: UserDefaults = sharedDefaults, calendar: Calendar = .current
+    ) -> Set<Int> {
+        if let days = defaults.array(forKey: "workingDays") as? [Int] { return Set(days.filter { 1...7 ~= $0 }) }
+        return defaults.bool(forKey: "workingDaysOnly") ? weekdays(calendar: calendar) : Set(1...7)
+    }
+
+    /// The days outside the weekend in the Mac's region.
+    nonisolated public static func weekdays(calendar: Calendar = .current) -> Set<Int> {
+        Set((0..<7).compactMap { offset in
+            calendar.date(byAdding: .day, value: offset, to: .now).flatMap {
+                calendar.isDateInWeekend($0) ? nil : calendar.component(.weekday, from: $0)
+            }
+        })
+    }
+
+    /// Whether `date` falls on one of the working days.
+    public func isWorkingDay(_ date: Date, calendar: Calendar = .current) -> Bool {
+        workingDays.contains(calendar.component(.weekday, from: date))
     }
 
     nonisolated public static func countsOvertime(in defaults: UserDefaults = sharedDefaults) -> Bool {

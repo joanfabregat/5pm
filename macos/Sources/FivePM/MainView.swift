@@ -1,34 +1,17 @@
 import FivePMCore
 import SwiftUI
 
-/// The window's content: the countdown, and a button when there is an update.
+/// The window's content: the countdown.
 struct MainView: View {
     @ObservedObject var settings: SettingsStore
-    @ObservedObject var updater: Updater
     let openSettings: () -> Void
 
     var body: some View {
         ZStack(alignment: .top) {
             CountdownView(settings: settings, openSettings: openSettings)
             WindowDragArea().frame(height: 40)
-            if let version = updater.availableVersion {
-                updateButton(version).frame(maxWidth: .infinity, alignment: .trailing)
-            }
         }
         .background { if #available(macOS 26, *) { Palette.glassScrim.opacity(settings.scrimOpacity) } }
-    }
-
-    private func updateButton(_ version: String) -> some View {
-        HoverButton(action: updater.installUpdate) { hovering in
-            Text("Update")
-                .font(SpaceGrotesk.font(size: 12, weight: 500))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 10)
-                .frame(height: 21)
-                .background(Palette.blue.opacity(hovering ? 0.8 : 1), in: .capsule)
-        }
-        .help("Update to 5pm \(version)")
-        .padding([.top, .trailing], 9)
     }
 }
 

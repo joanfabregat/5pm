@@ -52,9 +52,26 @@ private let early = Date(timeIntervalSince1970: 1_000), late = Date(timeInterval
     #expect(settings.target == TargetTime())
 }
 
+@MainActor @Test func readsOlderSettings() throws {
+    let old = #"{"targetHour":17,"targetMinute":30,"dayStartHour":9,"dayStartMinute":0,"countsOvertime":true,"workingDaysOnly":false,"notifiesAtTarget":true,"warningMinutes":0,"menuBarIcon":"sun","menuBarTime":"digits","menuBarColors":false}"#
+    let settings = try JSONDecoder().decode(SyncedSettings.self, from: Data(old.utf8))
+    #expect(settings.workingDays == Array(1...7) && settings.targetMinute == 30)
+    let again = try JSONDecoder().decode(SyncedSettings.self, from: JSONEncoder().encode(SyncedSettings.sample))
+    #expect(again == .sample)
+
+    let store = store()
+    var remote = store.synced
+    remote.workingDays = [2, 3]
+    store.apply(remote, changedAt: late)
+    #expect(store.workingDays == [2, 3])
+    remote.workingDays = [2, 8]
+    store.apply(remote, changedAt: late)
+    #expect(store.workingDays == [2, 3])
+}
+
 extension SyncedSettings {
     static let sample = SyncedSettings(
         targetHour: 17, targetMinute: 0, dayStartHour: 9, dayStartMinute: 0, countsOvertime: true,
-        workingDaysOnly: false, notifiesAtTarget: true, warningMinutes: 0, menuBarIcon: "sun", menuBarTime: "digits",
+        workingDays: Array(1...7), notifiesAtTarget: true, warningMinutes: 0, menuBarIcon: "sun", menuBarTime: "digits",
         menuBarColors: true)
 }
