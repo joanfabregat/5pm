@@ -116,7 +116,7 @@ struct SettingsScreen: View {
             Link("5pm.joanfabregat.com", destination: URL(string: "https://5pm.joanfabregat.com")!)
             Link(
                 "Privacy policy",
-                destination: URL(string: "https://github.com/joanfabregat/5pm/blob/main/PRIVACY.md")!)
+                destination: URL(string: "https://5pm.joanfabregat.com/privacy")!)
             NavigationLink("Acknowledgements") { Acknowledgements() }
         } header: {
             Text("About")
