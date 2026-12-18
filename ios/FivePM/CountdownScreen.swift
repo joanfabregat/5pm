@@ -2,8 +2,7 @@ import FivePMCore
 import FivePMKit
 import SwiftUI
 
-/// The app's one screen: the time left, and under it the day's arc and the week, in the colours of the Sunset
-/// widget. The arc's horizon is the line between the sky and the sea.
+/// The app's one screen, in the design chosen in Settings, with the settings button.
 struct CountdownScreen: View {
     @ObservedObject var settings: SettingsStore
     let notifier: Notifier
@@ -18,12 +17,8 @@ struct CountdownScreen: View {
         GeometryReader { geometry in
             let size = geometry.size
             TimelineView(everyMinute) { context in
-                let date = context.date
-                if design == .sunset {
-                    SunsetLayout(settings: settings, date: date)
-                } else {
-                    arcLayout(Day(settings: settings, date: date), size: size)
-                }
+                design.screen(settings: settings, date: context.date)
+                    .frame(width: size.width, height: size.height)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -43,8 +38,19 @@ struct CountdownScreen: View {
                 .preferredColorScheme(nil)
         }
     }
+}
 
-    /// The time over the day's arc, in the sky, with the sea under the arc's horizon.
+/// The time over the day's arc, in the sky, with the sea under the arc's horizon.
+struct ArcLayout: View {
+    @ObservedObject var settings: SettingsStore
+    let date: Date
+
+    var body: some View {
+        GeometryReader { geometry in
+            arcLayout(Day(settings: settings, date: date), size: geometry.size)
+        }
+    }
+
     private func arcLayout(_ day: Day, size: CGSize) -> some View {
         let palette = Palette(day)
         return Group {

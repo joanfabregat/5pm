@@ -17,6 +17,69 @@ enum ScreenDesign: String, CaseIterable {
     }
 
     static let key = "screenDesign"
+
+    /// The screen in this design, at `date`.
+    @MainActor @ViewBuilder
+    func screen(settings: SettingsStore, date: Date) -> some View {
+        switch self {
+        case .arc: ArcLayout(settings: settings, date: date)
+        case .sunset: SunsetLayout(settings: settings, date: date)
+        }
+    }
+}
+
+/// The designs side by side, each a small copy of the screen as it is now. Tapping one chooses it.
+struct DesignPicker: View {
+    @ObservedObject var settings: SettingsStore
+    @Binding var selection: ScreenDesign
+
+    /// The screen is drawn at an iPhone's size, then scaled down, so it looks as it will.
+    private static let screen = CGSize(width: 393, height: 852)
+    private static let width: CGFloat = 120
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            HStack(spacing: 24) {
+                ForEach(ScreenDesign.allCases, id: \.self) { design in
+                    thumbnail(design, date: context.date)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func thumbnail(_ design: ScreenDesign, date: Date) -> some View {
+        let scale = Self.width / Self.screen.width
+        let isSelected = design == selection
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        return Button {
+            selection = design
+        } label: {
+            VStack(spacing: 10) {
+                design.screen(settings: settings, date: date)
+                    .frame(width: Self.screen.width, height: Self.screen.height)
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: Self.width, height: Self.screen.height * scale, alignment: .topLeading)
+                    .clipShape(shape)
+                    .overlay {
+                        shape.strokeBorder(isSelected ? Color.accentColor : Color.secondary.opacity(0.3),
+                                           lineWidth: isSelected ? 3 : 1)
+                    }
+                    .allowsHitTesting(false)
+                Label {
+                    Text(design.name)
+                } icon: {
+                    Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                }
+                .font(.subheadline)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(design.name)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
 }
 
 /// The time left in the sky of the Sunset widget's scene.

@@ -31,12 +31,10 @@ struct SettingsScreen: View {
 
     private var screen: some View {
         Section {
-            Picker("Design", selection: $design) {
-                ForEach(ScreenDesign.allCases, id: \.self) { Text($0.name) }
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
+            DesignPicker(settings: settings, selection: $design)
+                .padding(.vertical, 8)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
         } header: {
             Text("Screen")
         }
