@@ -49,6 +49,7 @@
 
 - **Works on its own:** set your hours, working days and overtime on the Watch, with or without 5pm on your iPhone. When both have it, they keep each other up to date.
 - **Complications:** a countdown with a bar, the sun path and a timer dial.
+- **Notifications:** at the target, and 5 to 60 minutes before. If your iPhone already sends them, the Watch app stays quiet.
 - **The same look:** both designs and the five color themes, chosen on the Watch.
 
 ## Install

@@ -52,6 +52,10 @@ final class AppModel: NSObject, ObservableObject, UIApplicationDelegate {
         notifier.start()
         cloud.start()
         liveActivities.start()
+        // The first value comes before the system has been asked.
+        notifier.$permission.dropFirst()
+            .sink { [watchLink] in watchLink.phoneNotifies = $0 == .allowed }
+            .store(in: &subscriptions)
         watchLink.start()
         settings.reloadWidgetsOnChange().store(in: &subscriptions)
         return true

@@ -6,6 +6,7 @@ import SwiftUI
 /// The countdown, in the design and colours chosen on this Watch.
 struct WatchScreen: View {
     @ObservedObject var settings: SettingsStore
+    let notifier: Notifier
     let cloud: CloudSync
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.forNewUsers
@@ -29,7 +30,7 @@ struct WatchScreen: View {
             .ignoresSafeArea()
             .tag(Page.countdown)
             // The stack keeps the time of day readable over the scrolled settings.
-            NavigationStack { WatchSettingsScreen(settings: settings, cloud: cloud) }
+            NavigationStack { WatchSettingsScreen(settings: settings, notifier: notifier, cloud: cloud) }
                 // What is selected, in the app's orange.
                 .accentColor(Color(hex: 0xFF8A5B))
                 .tag(Page.settings)
@@ -51,7 +52,7 @@ struct WatchCountdown: View {
         Countdown(to: settings.target, from: date, overtime: settings.countsOvertime)
     }
     private var isDayOff: Bool { !settings.isWorkingDay(date) }
-    private var horizon: CGFloat { (size.height * 0.79).rounded() }
+    private var horizon: CGFloat { (size.height * 0.83).rounded() }
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -87,9 +88,9 @@ struct WatchCountdown: View {
     /// The time over the day's arc, with the start and the target in the sea.
     @ViewBuilder private var arc: some View {
         let arcHeight = size.height * 0.43
-        timeLeft(alignment: .center)
+        timeLeft(alignment: .center, scale: 1.13)
             .padding(.horizontal, 8)
-            .offset(y: size.height * 0.15)
+            .offset(y: size.height * 0.135)
         DayArc(
             progress: settings.target.dayProgress(from: settings.dayStart, at: date),
             isOvertime: countdown.isOvertime, isDayOff: false, start: settings.dayStart.label,
@@ -109,8 +110,9 @@ struct WatchCountdown: View {
             .offset(y: size.height * 0.16)
     }
 
-    private func timeLeft(alignment: HorizontalAlignment) -> some View {
-        let digits = size.width * (countdown.isOvertime ? 0.23 : 0.26)
+    private func timeLeft(alignment: HorizontalAlignment, scale: CGFloat = 1) -> some View {
+        let base = size.width * (countdown.isOvertime ? 0.23 : 0.26)
+        let digits = base * scale
         return VStack(alignment: alignment, spacing: 0) {
             Text(countdown.label)
                 .font(SpaceGrotesk.font(size: digits, weight: 700, tabularDigits: true))
@@ -118,7 +120,7 @@ struct WatchCountdown: View {
                 .foregroundStyle(palette.ink)
                 .frame(height: digits)
             Text(isDayOff ? "Day off" : countdown.caption)
-                .font(SpaceGrotesk.font(size: max(13, digits * 0.28), weight: 400))
+                .font(SpaceGrotesk.font(size: max(13, base * 0.28), weight: 400))
                 .foregroundStyle(palette.ink.opacity(0.85))
         }
         .lineLimit(1)
