@@ -26,5 +26,9 @@ xcodebuild archive -project FivePM.xcodeproj -scheme FivePM -configuration Relea
     -destination 'generic/platform=iOS' -archivePath build/FivePM.xcarchive \
     MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD"
 xcodebuild -exportArchive -archivePath build/FivePM.xcarchive -exportOptionsPlist ExportOptions.plist \
-    -exportPath build
+    -exportPath build/export
+# The export is named after the app's display name, 5pm, so give it the name upload.sh looks for.
+ipas=(build/export/*.ipa)
+[[ ${#ipas[@]} -eq 1 && -f "${ipas[0]}" ]] || { echo "Expected one .ipa in build/export" >&2; exit 1; }
+mv "${ipas[0]}" build/FivePM.ipa
 echo "Built $PWD/build/FivePM.ipa"
