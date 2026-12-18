@@ -2,19 +2,19 @@ import Combine
 import FivePMCore
 import UserNotifications
 
-/// Keeps the scheduled notifications in line with the settings. macOS delivers them, even when the app is closed.
+/// Keeps the scheduled notifications in line with the settings. The system delivers them, even when the app is closed.
 @MainActor
-final class Notifier: NSObject, ObservableObject {
-    enum Permission { case allowed, undecided, denied }
+public final class Notifier: NSObject, ObservableObject {
+    public enum Permission: Sendable { case allowed, undecided, denied }
 
-    @Published private(set) var permission = Permission.allowed
+    @Published public private(set) var permission = Permission.allowed
     private let settings: SettingsStore
     private var settingsChanges: AnyCancellable?
     private var isAsking = false
 
-    init(settings: SettingsStore) { self.settings = settings }
+    public init(settings: SettingsStore) { self.settings = settings }
 
-    func start() {
+    public func start() {
         UNUserNotificationCenter.current().delegate = self
         settingsChanges = settings.objectWillChange
             .receive(on: DispatchQueue.main)  // Wait until the values have changed.
@@ -24,14 +24,14 @@ final class Notifier: NSObject, ObservableObject {
             .sink { [weak self] _ in Task { await self?.update() } }
     }
 
-    /// Looks again after the user may have allowed notifications in System Settings.
-    func retryIfBlocked() {
+    /// Looks again after the user may have allowed notifications in the system settings.
+    public func retryIfBlocked() {
         if permission != .allowed { Task { await update() } }
     }
 
     private func update() async {
         await schedule()
-        // macOS refuses a second request while the first one waits for an answer.
+        // The system refuses a second request while the first one waits for an answer.
         guard permission == .undecided, !settings.reminders.isEmpty, !isAsking else { return }
         isAsking = true
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
@@ -64,8 +64,8 @@ final class Notifier: NSObject, ObservableObject {
 }
 
 extension Notifier: UNUserNotificationCenterDelegate {
-    /// Without this, macOS shows nothing while the app is in front.
-    nonisolated func userNotificationCenter(
+    /// Without this, nothing shows while the app is in front.
+    public nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions { [.banner, .sound] }
 }

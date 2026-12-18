@@ -33,7 +33,7 @@ private func configuration(
     @ViewBuilder background: @escaping (CountdownEntry) -> some View
 ) -> some WidgetConfiguration {
     StaticConfiguration(kind: kind, provider: CountdownProvider()) { entry in
-        content(entry)
+        AccessorySwitch(entry: entry) { content(entry) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(entry.countdown.label) \(entry.countdown.caption)")
             .containerBackground(for: .widget) { background(entry) }
@@ -44,17 +44,21 @@ private func configuration(
     .contentMarginsDisabled()
 }
 
-struct CountdownWidget: Widget {
-    var body: some WidgetConfiguration {
+public struct CountdownWidget: Widget {
+    public init() {}
+
+    public var body: some WidgetConfiguration {
         configuration(
             kind: "CountdownWidget", name: "Countdown", description: "Just the time left.",
-            families: [.systemSmall, .systemMedium]
+            families: Families.countdown
         ) { CountdownView(entry: $0) } background: { _ in PlainBackground() }
     }
 }
 
-struct SunsetWidget: Widget {
-    var body: some WidgetConfiguration {
+public struct SunsetWidget: Widget {
+    public init() {}
+
+    public var body: some WidgetConfiguration {
         configuration(
             kind: "SunsetWidget", name: "Sunset", description: "The sun goes down as your day ends.",
             families: [.systemSmall, .systemMedium]
@@ -62,17 +66,21 @@ struct SunsetWidget: Widget {
     }
 }
 
-struct DialWidget: Widget {
-    var body: some WidgetConfiguration {
+public struct DialWidget: Widget {
+    public init() {}
+
+    public var body: some WidgetConfiguration {
         configuration(
             kind: "DialWidget", name: "Timer Dial", description: "The time left as a slice of the clock.",
-            families: [.systemSmall]
+            families: Families.dial
         ) { DialView(entry: $0) } background: { _ in PlainBackground() }
     }
 }
 
-struct HourDotsWidget: Widget {
-    var body: some WidgetConfiguration {
+public struct HourDotsWidget: Widget {
+    public init() {}
+
+    public var body: some WidgetConfiguration {
         configuration(
             kind: "HourDotsWidget", name: "Hour Dots", description: "One dot for each hour left.",
             families: [.systemSmall, .systemMedium]
@@ -80,8 +88,10 @@ struct HourDotsWidget: Widget {
     }
 }
 
-struct SunPathWidget: Widget {
-    var body: some WidgetConfiguration {
+public struct SunPathWidget: Widget {
+    public init() {}
+
+    public var body: some WidgetConfiguration {
         configuration(
             kind: "SunPathWidget", name: "Sun Path", description: "Where you are between start and finish.",
             families: [.systemSmall, .systemMedium]
@@ -89,15 +99,13 @@ struct SunPathWidget: Widget {
     }
 }
 
-@main
-struct FivePMWidgets: WidgetBundle {
-    init() { SpaceGrotesk.register() }
-
-    var body: some Widget {
-        SunsetWidget()
-        SunPathWidget()
-        DialWidget()
-        HourDotsWidget()
-        CountdownWidget()
-    }
+/// The sizes of the widgets that also go on the Lock Screen, which only iOS has.
+private enum Families {
+    #if os(iOS)
+    static let countdown: [WidgetFamily] = [.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline]
+    static let dial: [WidgetFamily] = [.systemSmall, .accessoryCircular]
+    #else
+    static let countdown: [WidgetFamily] = [.systemSmall, .systemMedium]
+    static let dial: [WidgetFamily] = [.systemSmall]
+    #endif
 }

@@ -1,7 +1,7 @@
 import FivePMCore
 import Foundation
 import Testing
-@testable import FivePMWidget
+@testable import FivePMWidgetUI
 
 private func calendar(_ timeZone: String) -> Calendar {
     var calendar = Calendar(identifier: .gregorian)

@@ -1,22 +1,36 @@
 // swift-tools-version:6.1
 import PackageDescription
 
+// The Mac app is built from this package by scripts/bundle.sh. The iPhone and iPad app, in ../ios, uses its
+// libraries: the core, the parts of the app both share, and the widgets.
+let extensionSafe: [SwiftSetting] = [.unsafeFlags(["-application-extension"])]
+
 let package = Package(
     name: "FivePM",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v14), .iOS(.v17)],
+    products: [
+        .library(name: "FivePMCore", targets: ["FivePMCore"]),
+        .library(name: "FivePMKit", targets: ["FivePMKit"]),
+        .library(name: "FivePMWidgetUI", targets: ["FivePMWidgetUI"]),
+    ],
     targets: [
-        .target(name: "FivePMCore", swiftSettings: [.unsafeFlags(["-application-extension"])]),
+        /// The countdown and the settings, for the apps and the widgets.
+        .target(name: "FivePMCore", swiftSettings: extensionSafe),
+        /// What the apps share and the widgets don't: iCloud sync, notifications and the day's arc.
+        .target(name: "FivePMKit", dependencies: ["FivePMCore"]),
+        /// The widgets, without the bundle that each platform lists them in.
+        .target(name: "FivePMWidgetUI", dependencies: ["FivePMCore"], swiftSettings: extensionSafe),
         .executableTarget(
             name: "FivePM",
-            dependencies: ["FivePMCore"]
+            dependencies: ["FivePMCore", "FivePMKit"]
         ),
         .executableTarget(
             name: "FivePMWidget",
-            dependencies: ["FivePMCore"],
-            swiftSettings: [.unsafeFlags(["-application-extension"])],
+            dependencies: ["FivePMCore", "FivePMWidgetUI"],
+            swiftSettings: extensionSafe,
             linkerSettings: [.unsafeFlags(["-Xlinker", "-e", "-Xlinker", "_NSExtensionMain"])]
         ),
         .testTarget(name: "FivePMCoreTests", dependencies: ["FivePMCore"]),
-        .testTarget(name: "FivePMWidgetTests", dependencies: ["FivePMWidget"]),
+        .testTarget(name: "FivePMWidgetUITests", dependencies: ["FivePMWidgetUI"]),
     ]
 )
