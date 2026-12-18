@@ -23,6 +23,7 @@ esac
 SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
 WIDGET="$APP/Contents/PlugIns/FivePMWidget.appex"
 ENTITLEMENTS="build/App.entitlements"
+WIDGET_ENTITLEMENTS="build/Widget.entitlements"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/"{MacOS,Resources} "$WIDGET/Contents/"{MacOS,Resources}
@@ -82,22 +83,38 @@ else
         -json "[\"$id-spks\", \"$id-spki\"]" "$ENTITLEMENTS"
     plutil -insert 'com\.apple\.security\.temporary-exception\.files\.home-relative-path\.read-only' \
         -json '["/Library/Application Support/com.5pm.desktop/"]' "$ENTITLEMENTS"
-    # iCloud, for releases only: macOS starts an app with these only if it carries the provisioning profile that
-    # allows them, and is signed with the certificate named in it. Other builds have no iCloud and hide the switch.
-    if [[ "$SIGN_IDENTITY" == "Developer ID"* && -f Resources/5pm.provisionprofile ]]; then
-        cp Resources/5pm.provisionprofile "$APP/Contents/embedded.provisionprofile"
-        team="$(plutil -extract com\\.apple\\.security\\.application-groups.0 raw "$ENTITLEMENTS" | cut -d. -f1)"
-        plutil -insert 'com\.apple\.application-identifier' -string "$team.$id" "$ENTITLEMENTS"
-        plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$ENTITLEMENTS"
-        plutil -insert 'com\.apple\.developer\.icloud-services' -json '["CloudKit"]' "$ENTITLEMENTS"
-        plutil -insert 'com\.apple\.developer\.icloud-container-identifiers' -json "[\"iCloud.$id\"]" "$ENTITLEMENTS"
-        plutil -insert 'com\.apple\.developer\.icloud-container-environment' -string Production "$ENTITLEMENTS"
-        # Other Macs' changes are announced by push.
-        plutil -insert 'com\.apple\.developer\.aps-environment' -string production "$ENTITLEMENTS"
-    fi
     if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
         plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
     fi
+fi
+
+# iCloud, for releases only: macOS starts an app with these permissions only if it carries the provisioning
+# profile that allows them, and is signed with a certificate named in it. Other builds have no iCloud and hide
+# the switch. The App Store also wants the widget to carry a profile of its own.
+cp Resources/Widget.entitlements "$WIDGET_ENTITLEMENTS"
+profile="" widget_profile=""
+if [[ "$EDITION" == github && "$SIGN_IDENTITY" == "Developer ID"* ]]; then
+    profile=Resources/5pm.provisionprofile
+elif [[ "$EDITION" == store && "$SIGN_IDENTITY" == "Apple Distribution"* ]]; then
+    profile=Resources/5pm-store.provisionprofile widget_profile=Resources/5pm-widget-store.provisionprofile
+fi
+if [[ -n "$profile" ]]; then
+    id="$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")"
+    team="$(plutil -extract com\\.apple\\.security\\.application-groups.0 raw "$ENTITLEMENTS" | cut -d. -f1)"
+    cp "$profile" "$APP/Contents/embedded.provisionprofile"
+    plutil -insert 'com\.apple\.application-identifier' -string "$team.$id" "$ENTITLEMENTS"
+    plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$ENTITLEMENTS"
+    plutil -insert 'com\.apple\.developer\.icloud-services' -json '["CloudKit"]' "$ENTITLEMENTS"
+    plutil -insert 'com\.apple\.developer\.icloud-container-identifiers' -json "[\"iCloud.$id\"]" "$ENTITLEMENTS"
+    plutil -insert 'com\.apple\.developer\.icloud-container-environment' -string Production "$ENTITLEMENTS"
+    # Other Macs' changes are announced by push.
+    plutil -insert 'com\.apple\.developer\.aps-environment' -string production "$ENTITLEMENTS"
+fi
+if [[ -n "$widget_profile" ]]; then
+    widget_id="$(plutil -extract CFBundleIdentifier raw "$WIDGET/Contents/Info.plist")"
+    cp "$widget_profile" "$WIDGET/Contents/embedded.provisionprofile"
+    plutil -insert 'com\.apple\.application-identifier' -string "$team.$widget_id" "$WIDGET_ENTITLEMENTS"
+    plutil -insert 'com\.apple\.developer\.team-identifier' -string "$team" "$WIDGET_ENTITLEMENTS"
 fi
 
 # Sign from the inside out. Ad hoc builds go without the hardened runtime: its library validation
@@ -110,7 +127,7 @@ if [[ "$EDITION" == github ]]; then
     "${sign[@]}" "$SPARKLE/Versions/B/Updater.app"
     "${sign[@]}" "$SPARKLE"
 fi
-"${sign[@]}" --entitlements Resources/Widget.entitlements "$WIDGET"
+"${sign[@]}" --entitlements "$WIDGET_ENTITLEMENTS" "$WIDGET"
 "${sign[@]}" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict "$APP"
 # macOS keeps the replaced build's widget process running, and would ask it which widgets exist.
