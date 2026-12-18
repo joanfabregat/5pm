@@ -6,6 +6,7 @@ import SwiftUI
 /// The countdown, in the design and colours chosen on this Watch.
 struct WatchScreen: View {
     @ObservedObject var settings: SettingsStore
+    let notifier: Notifier
     let cloud: CloudSync
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.forNewUsers
@@ -29,7 +30,7 @@ struct WatchScreen: View {
             .ignoresSafeArea()
             .tag(Page.countdown)
             // The stack keeps the time of day readable over the scrolled settings.
-            NavigationStack { WatchSettingsScreen(settings: settings, cloud: cloud) }
+            NavigationStack { WatchSettingsScreen(settings: settings, notifier: notifier, cloud: cloud) }
                 // What is selected, in the app's orange.
                 .accentColor(Color(hex: 0xFF8A5B))
                 .tag(Page.settings)

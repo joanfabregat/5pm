@@ -8,18 +8,21 @@ public final class Notifier: NSObject, ObservableObject {
     public enum Permission: Sendable { case allowed, undecided, denied }
 
     @Published public private(set) var permission = Permission.allowed
+    /// Whether another device sends this one its notifications. They would arrive twice.
+    @Published public var isHandledElsewhere = false
     private let settings: SettingsStore
     private var settingsChanges: AnyCancellable?
     private var isAsking = false
+    private var reminders: [Reminder] { isHandledElsewhere ? [] : settings.reminders }
 
     public init(settings: SettingsStore) { self.settings = settings }
 
     public func start() {
         UNUserNotificationCenter.current().delegate = self
-        settingsChanges = settings.objectWillChange
+        settingsChanges = settings.objectWillChange.merge(with: $isHandledElsewhere.map { _ in })
             .receive(on: DispatchQueue.main)  // Wait until the values have changed.
             .prepend(())
-            .map { [settings] in settings.reminders }
+            .compactMap { [weak self] in self?.reminders }
             .removeDuplicates()
             .sink { [weak self] _ in Task { await self?.update() } }
     }
@@ -35,16 +38,17 @@ public final class Notifier: NSObject, ObservableObject {
     private func update() async {
         await schedule()
         // The system refuses a second request while the first one waits for an answer.
-        guard permission == .undecided, !settings.reminders.isEmpty, !isAsking else { return }
+        guard permission == .undecided, !reminders.isEmpty, !isAsking else { return }
         isAsking = true
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         isAsking = false
         await schedule()
     }
 
-    private func schedule() async {
+    /// Schedules what the settings ask for now, without asking for permission.
+    public func schedule() async {
         permission = await Self.currentPermission()
-        replaceScheduled(with: permission == .allowed ? settings.reminders : [])
+        replaceScheduled(with: permission == .allowed ? reminders : [])
     }
 
     private static func currentPermission() async -> Permission {
