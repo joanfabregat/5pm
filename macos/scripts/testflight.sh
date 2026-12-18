@@ -17,6 +17,9 @@ WHAT_TO_TEST="${WHAT_TO_TEST:-Resources/WhatToTest.txt}"
 # Both apps are one App Store app, and number their builds the same way.
 PLATFORM="${PLATFORM:-MAC_OS}"
 
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 
 # A short-lived token, signed with the API key. openssl writes the signature in ASN.1, where a JWT wants r and s
@@ -36,9 +39,15 @@ token() {
 # api METHOD PATH [JSON]: prints the response, and fails on an error status after printing Apple's explanation.
 # The token goes through a file descriptor, so that it never shows in the process list.
 api() {
-    local args=(--silent --show-error --fail-with-body --max-time 60 -X "$1")
+    local args=(--silent --show-error --max-time 60 -X "$1" --write-out '\n%{http_code}') response status
     [[ -z "${3:-}" ]] || args+=(-H 'Content-Type: application/json' --data "$3")
-    curl "${args[@]}" -H @<(printf 'Authorization: Bearer %s\n' "$(token)") "$API$2"
+    response="$(curl "${args[@]}" -H @<(printf 'Authorization: Bearer %s\n' "$(token)") "$API$2")"
+    status="${response##*$'\n'}" response="${response%$'\n'*}"
+    if [[ "$status" != 2* ]]; then
+        echo "$1 $2: $status $(jq -r '[.errors[]? | .detail // .title] | join(" ")' <<<"$response" 2>/dev/null)" >&2
+        return 1
+    fi
+    printf '%s\n' "$response"
 }
 
 # Apple processes an upload for a few minutes before it can be tested.
@@ -67,7 +76,7 @@ else
 fi
 echo "Set the What to Test note"
 
-api GET "/apps/$APP_ID/betaGroups?filter%5BisInternalGroup%5D=false&fields%5BbetaGroups%5D=name&limit=200" \
+api GET "/betaGroups?filter%5Bapp%5D=$APP_ID&filter%5BisInternalGroup%5D=false&fields%5BbetaGroups%5D=name&limit=200" \
     | jq -r '.data[] | "\(.id) \(.attributes.name)"' | while read -r group name; do
         api POST "/betaGroups/$group/relationships/builds" \
             "$(jq -n --arg build "$build" '{data: [{type: "builds", id: $build}]}')" >/dev/null
@@ -76,10 +85,10 @@ api GET "/apps/$APP_ID/betaGroups?filter%5BisInternalGroup%5D=false&fields%5Bbet
 
 # Apple reviews one build of a version at a time, and usually lets later builds of the same version through at
 # once. A refusal here leaves the build in its groups, waiting to be submitted by hand, so it only warns.
-if result="$(api POST /betaAppReviewSubmissions "$(jq -n --arg build "$build" \
-    '{data: {type: "betaAppReviewSubmissions", relationships: {build: {data: {type: "builds", id: $build}}}}}')" 2>/dev/null)"; then
+if api POST /betaAppReviewSubmissions "$(jq -n --arg build "$build" \
+    '{data: {type: "betaAppReviewSubmissions", relationships: {build: {data: {type: "builds", id: $build}}}}}')" \
+    >/dev/null 2>"$scratch/review.err"; then
     echo "Sent the build to Beta App Review"
 else
-    reason="$(jq -r '[.errors[]?.detail] | join(" ")' <<<"$result" 2>/dev/null || true)"
-    echo "::warning::Beta App Review did not take build $BUILD: ${reason:-$result}"
+    echo "::warning::Beta App Review did not take build $BUILD: $(cat "$scratch/review.err")"
 fi
