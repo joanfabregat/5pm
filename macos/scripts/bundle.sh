@@ -1,5 +1,6 @@
 #!/bin/bash
-# Builds macos/build/5pm.app. scripts/store.sh uses it for the App Store, which is the only way 5pm ships.
+# Builds macos/build/5pm.app. With the App Store certificate, scripts/package.sh then packages it for the App
+# Store, which is the only way 5pm ships.
 #   VERSION=2.0.0 BUILD=120 ARCHS="arm64 x86_64" SIGN_IDENTITY="Apple Distribution" scripts/bundle.sh
 # Without SIGN_IDENTITY the app gets an ad hoc signature, for local use only.
 set -euo pipefail
