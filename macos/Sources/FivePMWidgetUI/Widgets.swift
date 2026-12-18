@@ -45,7 +45,10 @@ private func configuration(
     .configurationDisplayName(name)
     .description(description)
     .supportedFamilies(families)
+    // The designs have their own margins, except on a Watch, where the Smart Stack needs the system's.
+    #if !os(watchOS)
     .contentMarginsDisabled()
+    #endif
 }
 
 public struct CountdownWidget: Widget {
