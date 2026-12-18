@@ -3,31 +3,45 @@ import FivePMKit
 import FivePMWidgetUI
 import SwiftUI
 
-/// The countdown, in the design and colours chosen on the iPhone.
+/// The countdown, in the design and colours chosen on this Watch.
 struct WatchScreen: View {
     @ObservedObject var settings: SettingsStore
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.forNewUsers
     /// With the wrist down, on a Watch whose screen stays on.
     @Environment(\.isLuminanceReduced) private var isDimmed
+    @State private var showsSettings = false
 
     /// Just after the start of every minute. The reference date is on a minute boundary.
     private let everyMinute = PeriodicTimelineSchedule(from: Date(timeIntervalSinceReferenceDate: 0.1), by: 60)
 
     var body: some View {
-        GeometryReader { geometry in
-            TimelineView(everyMinute) { context in
-                WatchCountdown(
-                    settings: settings, design: design,
-                    palette: isDimmed ? .night : theme.palette(at: context.date, settings: settings),
-                    date: context.date, size: geometry.size)
+        NavigationStack {
+            GeometryReader { geometry in
+                TimelineView(everyMinute) { context in
+                    WatchCountdown(
+                        settings: settings, design: design,
+                        palette: isDimmed ? .night : theme.palette(at: context.date, settings: settings),
+                        date: context.date, size: geometry.size)
+                }
+            }
+            .ignoresSafeArea()
+            .toolbar {
+                if !isDimmed {
+                    // In the sea, where it covers nothing.
+                    ToolbarItemGroup(placement: .bottomBar) {
+                        Spacer()
+                        Button("Settings", systemImage: "gearshape") { showsSettings = true }
+                        Spacer()
+                    }
+                }
             }
         }
-        .ignoresSafeArea()
+        .sheet(isPresented: $showsSettings) { WatchSettingsScreen(settings: settings) }
     }
 }
 
-private struct WatchCountdown: View {
+struct WatchCountdown: View {
     @ObservedObject var settings: SettingsStore
     let design: ScreenDesign
     let palette: SkyPalette

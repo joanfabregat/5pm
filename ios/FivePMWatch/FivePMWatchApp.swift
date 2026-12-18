@@ -48,23 +48,20 @@ final class WatchModel: NSObject, ObservableObject, WKApplicationDelegate {
         wakeUps = []
     }
 
-    private func receive(_ new: WatchSettings?, sentAt: Date) {
+    private func receive(_ new: SyncedSettings?, sentAt: Date) {
         defer { finishWakeUps() }
         // The same settings may come twice, and an older message after a newer one.
         let defaults = UserDefaults.standard
         guard let new, sentAt > defaults.object(forKey: Self.sentAtKey) as? Date ?? .distantPast else { return }
         defaults.set(sentAt, forKey: Self.sentAtKey)
-        defaults.set(new.design.rawValue, forKey: ScreenDesign.key)
-        defaults.set(new.theme.rawValue, forKey: SkyTheme.key)
-        guard new.settings != settings.synced else { return }
-        settings.apply(new.settings, changedAt: sentAt)
+        guard new != settings.synced else { return }
+        settings.apply(new, changedAt: sentAt)
         WidgetCenter.shared.reloadAllTimelines()
     }
 
     private nonisolated func receive(message: [String: Any]) {
-        let new = WatchSettings(message: message)
-        let sentAt = message["sentAt"] as? Date ?? .distantPast
-        Task { @MainActor in receive(new, sentAt: sentAt) }
+        let new = WatchMessage.decode(message)
+        Task { @MainActor in receive(new?.settings, sentAt: new?.sentAt ?? .distantPast) }
     }
 }
 

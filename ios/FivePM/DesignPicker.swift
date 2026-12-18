@@ -3,13 +3,6 @@ import FivePMWidgetUI
 import SwiftUI
 
 extension ScreenDesign {
-    var name: LocalizedStringKey {
-        switch self {
-        case .arc: "Arc"
-        case .sunset: "Sunset"
-        }
-    }
-
     /// The screen in this design and theme, at `date`.
     @MainActor @ViewBuilder
     func screen(settings: SettingsStore, theme: SkyTheme, date: Date) -> some View {
@@ -35,23 +28,11 @@ struct DesignPicker: View {
         TimelineView(.everyMinute) { context in
             HStack(spacing: 24) {
                 ForEach(ScreenDesign.allCases, id: \.self) { design in
-                    thumbnail(design, date: daytime(context.date))
+                    thumbnail(design, date: settings.daytime(near: context.date))
                 }
             }
             .frame(maxWidth: .infinity)
         }
-    }
-
-    /// `date`, or a moment in the afternoon when the night would hide the theme.
-    private func daytime(_ date: Date) -> Date {
-        guard settings.target.dayProgress(from: settings.dayStart, at: date) == nil,
-            let start = Calendar.current.date(
-                bySettingHour: settings.dayStart.hour, minute: settings.dayStart.minute, second: 0, of: date),
-            let end = Calendar.current.date(
-                bySettingHour: settings.target.hour, minute: settings.target.minute, second: 0, of: date),
-            start < end
-        else { return date }
-        return start.addingTimeInterval(end.timeIntervalSince(start) * 0.7)
     }
 
     private func thumbnail(_ design: ScreenDesign, date: Date) -> some View {

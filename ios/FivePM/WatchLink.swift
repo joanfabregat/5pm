@@ -8,7 +8,7 @@ import WatchConnectivity
 final class WatchLink: NSObject {
     private let settings: SettingsStore
     private var subscriptions: Set<AnyCancellable> = []
-    private var lastSent: WatchSettings?
+    private var lastSent: SyncedSettings?
 
     init(settings: SettingsStore) { self.settings = settings }
 
@@ -18,7 +18,6 @@ final class WatchLink: NSObject {
         WCSession.default.activate()
         // Wait until the values have changed.
         settings.objectWillChange.receive(on: DispatchQueue.main)
-            .merge(with: NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in })
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] in self?.send() }
             .store(in: &subscriptions)
@@ -27,16 +26,12 @@ final class WatchLink: NSObject {
     private func send() {
         let session = WCSession.default
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
-        let defaults = UserDefaults.standard
-        let current = WatchSettings(
-            settings: settings.synced,
-            design: defaults.string(forKey: ScreenDesign.key).flatMap(ScreenDesign.init) ?? .arc,
-            theme: defaults.string(forKey: SkyTheme.key).flatMap(SkyTheme.init) ?? .ember)
-        guard current != lastSent, let message = try? current.message(sentAt: .now) else { return }
+        let current = settings.synced
+        guard current != lastSent, let message = try? WatchMessage.encode(current, sentAt: .now) else { return }
         // Waits for the Watch, which gets only the newest one.
         guard (try? session.updateApplicationContext(message)) != nil else { return }
         // Wakes the Watch app, so that a complication on the watch face changes at once. The system allows 50 a day.
-        if session.isComplicationEnabled, current.settings != lastSent?.settings {
+        if session.isComplicationEnabled {
             session.transferCurrentComplicationUserInfo(message)
         }
         lastSent = current
