@@ -66,11 +66,10 @@ struct DesignPicker: View {
                                            lineWidth: isSelected ? 3 : 1)
                     }
                     .allowsHitTesting(false)
-                Label {
-                    Text(design.name)
-                } icon: {
+                HStack(spacing: 6) {
                     Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
                         .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    Text(design.name)
                 }
                 .font(.subheadline)
             }
