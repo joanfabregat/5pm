@@ -7,7 +7,7 @@
   ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
   [![MIT license](https://img.shields.io/github/license/joanfabregat/5pm?color=7A3B69)](LICENSE)
 
-  **Coming soon to the Mac App Store**
+  **Coming soon to the Mac App Store** · **[Join the beta on TestFlight](https://testflight.apple.com/join/tJTzCSKw)**
 
   <img src="assets/screenshot.png" alt="The 5pm window, its five widgets and the menu bar timer, all counting down to 5:00 PM" width="800">
 </div>
@@ -29,7 +29,7 @@
 
 ## Install
 
-5pm is coming to the Mac App Store, which will be the only place to get it. It needs macOS 14 or later, on Apple silicon or Intel. Liquid Glass needs macOS 26.
+5pm is coming to the Mac App Store, which will be the only place to get it. Until then, [join the beta on TestFlight](https://testflight.apple.com/join/tJTzCSKw): install Apple's TestFlight app from the Mac App Store, then open the link on your Mac. It needs macOS 14 or later, on Apple silicon or Intel. Liquid Glass needs macOS 26.
 
 To add a widget, right-click the desktop, choose **Edit Widgets** and search for "5pm".
 
