@@ -26,7 +26,7 @@ body:
         - Widget
         - Settings
         - Notifications
-        - Updates or installation
+        - Installation
     validations:
       required: true
   - type: input
