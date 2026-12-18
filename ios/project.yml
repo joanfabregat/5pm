@@ -12,7 +12,7 @@ options:
 settings:
   base:
     DEVELOPMENT_TEAM: 9Z34JKBNG5
-    # scripts/store.sh sets both for releases.
+    # scripts/archive.sh sets both for releases.
     MARKETING_VERSION: 0.0.0
     CURRENT_PROJECT_VERSION: "0"
     SWIFT_VERSION: "6.0"
