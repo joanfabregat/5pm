@@ -25,7 +25,13 @@ public struct WorkingDaysPicker: View {
                         .foregroundStyle(isOn ? Color.white : Color.secondary)
                         .background(Circle().fill(isOn ? Color.accentColor : Color.clear))
                         .overlay(Circle().strokeBorder(isOn ? Color.clear : Color.secondary.opacity(0.5)))
+                        #if os(watchOS)
+                        // Easier to hit on a small screen.
+                        .padding(.vertical, size * 0.4)
+                        .contentShape(.rect)
+                        #else
                         .contentShape(Circle())
+                        #endif
                 }
                 .buttonStyle(.plain)
                 .help(name)

@@ -35,8 +35,6 @@ struct WatchSettingsScreen: View {
             .padding(.horizontal, 10)
         }
         .navigationTitle("Settings")
-        // What is selected, in the app's orange.
-        .accentColor(Color(hex: 0xFF8A5B))
     }
 
     private var sync: some View {

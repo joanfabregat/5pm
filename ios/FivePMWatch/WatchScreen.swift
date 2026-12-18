@@ -30,6 +30,8 @@ struct WatchScreen: View {
             .tag(Page.countdown)
             // The stack keeps the time of day readable over the scrolled settings.
             NavigationStack { WatchSettingsScreen(settings: settings, cloud: cloud) }
+                // What is selected, in the app's orange.
+                .accentColor(Color(hex: 0xFF8A5B))
                 .tag(Page.settings)
         }
         .tabViewStyle(.verticalPage)
