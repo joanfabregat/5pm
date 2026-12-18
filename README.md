@@ -54,6 +54,10 @@ How releases are built and published is described in [RELEASING.md](.github/RELE
 
 [Open an issue](https://github.com/joanfabregat/5pm/issues/new/choose) to report a bug or suggest a feature. Pull requests from outside are not accepted.
 
+## Privacy
+
+5pm collects no data. Your settings stay on your Mac and in your own iCloud. See the [privacy policy](PRIVACY.md).
+
 ## License
 
 [MIT](LICENSE). The font is [Space Grotesk](https://github.com/floriankarsten/space-grotesk), under the SIL Open Font License. The app lists the open-source software it includes under About 5pm › Acknowledgements.
