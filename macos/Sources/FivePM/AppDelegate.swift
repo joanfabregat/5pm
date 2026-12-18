@@ -5,10 +5,7 @@ import WidgetKit
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let settings: SettingsStore = {
-        LegacySettings.importOnFirstLaunch()
-        return SettingsStore()
-    }()
+    private let settings = SettingsStore()
     private lazy var updater = Updater(settings: settings)
     private lazy var cloud = CloudSync(settings: settings)
     private var mainWindow: MainWindow?

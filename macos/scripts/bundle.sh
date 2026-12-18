@@ -77,12 +77,10 @@ if [[ "$EDITION" == store ]]; then
         plutil -remove "$key" "$APP/Contents/Info.plist"
     done
 else
-    # Sandbox exceptions: for Sparkle's installer, which runs outside, and to import the settings of 1.x.
+    # A sandbox exception for Sparkle's installer, which runs outside.
     id="$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist")"
     plutil -insert 'com\.apple\.security\.temporary-exception\.mach-lookup\.global-name' \
         -json "[\"$id-spks\", \"$id-spki\"]" "$ENTITLEMENTS"
-    plutil -insert 'com\.apple\.security\.temporary-exception\.files\.home-relative-path\.read-only' \
-        -json '["/Library/Application Support/com.5pm.desktop/"]' "$ENTITLEMENTS"
     if [[ -n "${SPARKLE_PUBLIC_KEY:-}" ]]; then
         plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$APP/Contents/Info.plist"
     fi
