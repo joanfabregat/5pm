@@ -23,7 +23,9 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     private static let recordType = "Settings"
 
     /// The app's iCloud container, or nil in a build without Apple's permission to use iCloud.
-    /// CloudKit quits such an app when it asks for one. Every iOS build is signed with that permission.
+    /// CloudKit quits such an app when it asks for one. On iOS the permission cannot be read, so builds must be
+    /// signed: Xcode does that, even for the Simulator, but a Simulator build with signing turned off crashes once
+    /// sync is on.
     private static let container: String? = {
         #if os(macOS)
         let key = "com.apple.developer.icloud-container-identifiers" as CFString
