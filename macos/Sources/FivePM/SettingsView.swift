@@ -49,15 +49,6 @@ private struct GeneralSettings: View {
         }
     }
 
-    /// On when some days are off. Turning it on starts from the days outside the weekend.
-    private var workingDaysOnly: Binding<Bool> {
-        Binding {
-            settings.workingDays.count < 7
-        } set: { isOn in
-            settings.workingDays = isOn ? SettingsStore.weekdays() : Set(1...7)
-        }
-    }
-
     private var form: some View {
         Form {
             Section {
@@ -72,24 +63,11 @@ private struct GeneralSettings: View {
                     Text("Count overtime")
                     Text("Goes negative after the target, until midnight")
                 }
-                // One row: the switch, and once it is on, the days right under it.
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Working days only")
-                        Spacer()
-                        Toggle("Working days only", isOn: workingDaysOnly)
-                            .toggleStyle(.switch)
-                            .labelsHidden()
-                    }
-                    if workingDaysOnly.wrappedValue {
-                        HStack {
-                            Text("Days off: dimmed timer,\nno notifications")
-                                .font(.callout)
-                                .foregroundStyle(.secondary)
-                            Spacer()
-                            WorkingDaysPicker(days: $settings.workingDays)
-                        }
-                    }
+                LabeledContent {
+                    WorkingDaysPicker(days: $settings.workingDays)
+                } label: {
+                    Text("Working days")
+                    Text("Days off: dimmed timer,\nno notifications")
                 }
             }
             if CloudSync.isAvailable {

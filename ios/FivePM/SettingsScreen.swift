@@ -9,12 +9,14 @@ struct SettingsScreen: View {
     @ObservedObject var cloud: CloudSync
     @Environment(\.dismiss) private var dismiss
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
-    @AppStorage(LiveActivities.key) private var showsLiveActivity = true
+    @AppStorage(SkyTheme.key) private var theme = SkyTheme.ember
+    @AppStorage(LiveActivities.key) private var showsLiveActivity = false
 
     var body: some View {
         NavigationStack {
             Form {
                 screen
+                colors
                 day
                 notifications
                 liveActivity
@@ -31,12 +33,20 @@ struct SettingsScreen: View {
 
     private var screen: some View {
         Section {
-            DesignPicker(settings: settings, selection: $design)
+            DesignPicker(settings: settings, theme: theme, selection: $design)
                 .padding(.vertical, 8)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
         } header: {
             Text("Screen")
+        }
+    }
+
+    private var colors: some View {
+        Section {
+            ThemePicker(selection: $theme).padding(.vertical, 4)
+        } footer: {
+            Text("The sky is always dark blue before and after your day.")
         }
     }
 
