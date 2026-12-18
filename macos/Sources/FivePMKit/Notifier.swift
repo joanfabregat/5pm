@@ -24,9 +24,12 @@ public final class Notifier: NSObject, ObservableObject {
             .sink { [weak self] _ in Task { await self?.update() } }
     }
 
-    /// Looks again after the user may have allowed notifications in the system settings.
-    public func retryIfBlocked() {
-        if permission != .allowed { Task { await update() } }
+    /// Looks again after the user may have allowed or blocked notifications in the system settings.
+    public func checkPermission() {
+        Task {
+            let current = await Self.currentPermission()
+            if current != permission || current == .undecided { await update() }
+        }
     }
 
     private func update() async {
@@ -40,12 +43,16 @@ public final class Notifier: NSObject, ObservableObject {
     }
 
     private func schedule() async {
-        permission = switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
+        permission = await Self.currentPermission()
+        replaceScheduled(with: permission == .allowed ? settings.reminders : [])
+    }
+
+    private static func currentPermission() async -> Permission {
+        switch await UNUserNotificationCenter.current().notificationSettings().authorizationStatus {
         case .notDetermined: .undecided
         case .denied: .denied
         default: .allowed
         }
-        replaceScheduled(with: permission == .allowed ? settings.reminders : [])
     }
 
     private func replaceScheduled(with reminders: [Reminder]) {

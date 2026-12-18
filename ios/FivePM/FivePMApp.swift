@@ -54,7 +54,7 @@ final class AppModel: ObservableObject {
     /// The user may have allowed notifications in Settings meanwhile, and a push from iCloud may have been lost.
     /// The Live Activity can only start while the app is open.
     func becameActive() {
-        notifier.retryIfBlocked()
+        notifier.checkPermission()
         cloud.fetch()
         liveActivities.refresh()
     }
