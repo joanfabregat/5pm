@@ -9,7 +9,7 @@ struct SettingsScreen: View {
     @ObservedObject var cloud: CloudSync
     @Environment(\.dismiss) private var dismiss
     @AppStorage(ScreenDesign.key) private var design = ScreenDesign.arc
-    @AppStorage(LiveActivities.key) private var showsLiveActivity = true
+    @AppStorage(LiveActivities.key) private var showsLiveActivity = false
 
     var body: some View {
         NavigationStack {

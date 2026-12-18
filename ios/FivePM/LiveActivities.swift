@@ -18,8 +18,8 @@ final class LiveActivities {
 
     init(settings: SettingsStore) { self.settings = settings }
 
-    /// On unless the user turned it off.
-    static var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+    /// Off until the user turns it on.
+    static var isOn: Bool { UserDefaults.standard.bool(forKey: key) }
 
     func start() {
         // Wait until the values have changed.
