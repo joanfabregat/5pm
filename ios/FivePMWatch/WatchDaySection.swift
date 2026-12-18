@@ -2,24 +2,21 @@ import FivePMCore
 import FivePMKit
 import SwiftUI
 
-/// The hours, overtime and the working days.
-struct WatchDayScreen: View {
+/// The hours, overtime and the working days, as rows of the settings.
+struct WatchDaySection: View {
     @ObservedObject var settings: SettingsStore
 
     var body: some View {
-        List {
-            Section {
-                time("Target time", $settings.target)
-                time("Day starts at", $settings.dayStart)
-                Toggle(isOn: $settings.countsOvertime) {
-                    Text("Count overtime")
-                    Text("Until midnight")
-                }
-                .tint(.accentColor)
-                WorkingDaysRow(days: $settings.workingDays)
+        Section {
+            time("Target time", $settings.target)
+            time("Day starts at", $settings.dayStart)
+            Toggle(isOn: $settings.countsOvertime) {
+                Text("Count overtime")
+                Text("Until midnight")
             }
+            .tint(.accentColor)
+            WorkingDaysRow(days: $settings.workingDays)
         }
-        .navigationTitle("Your day")
     }
 
     private func time(_ title: LocalizedStringKey, _ time: Binding<TargetTime>) -> some View {

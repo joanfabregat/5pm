@@ -10,40 +10,31 @@ struct WatchSettingsScreen: View {
     @AppStorage(SkyTheme.key) private var theme = SkyTheme.forNewUsers
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                NavigationLink { WatchDayScreen(settings: settings) } label: {
-                    VStack(alignment: .leading) {
-                        Text("Your day")
-                        Text(verbatim: "\(settings.dayStart.label) – \(settings.target.label)")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 8)
-                }
-                TimelineView(.justAfterEveryMinute) { context in
-                    HStack(spacing: 12) {
-                        ForEach(ScreenDesign.allCases, id: \.self) {
-                            thumbnail($0, date: settings.daytime(near: context.date))
+        List {
+            WatchDaySection(settings: settings)
+            Section {
+                VStack(spacing: 16) {
+                    TimelineView(.justAfterEveryMinute) { context in
+                        HStack(spacing: 12) {
+                            ForEach(ScreenDesign.allCases, id: \.self) {
+                                thumbnail($0, date: settings.daytime(near: context.date))
+                            }
                         }
                     }
+                    ThemePicker(selection: $theme, size: 26)
                 }
-                ThemePicker(selection: $theme, size: 26)
-                if CloudSync.isAvailable { sync }
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
             }
-            .padding(.horizontal, 10)
+            if CloudSync.isAvailable {
+                Toggle(isOn: $settings.syncsWithICloud) {
+                    Text("Sync with iCloud")
+                    Text(cloud.problem ?? "Your day, with your Mac and other devices. 5pm on your iPhone syncs by itself.")
+                }
+                .tint(.accentColor)
+            }
         }
         .navigationTitle("Settings")
-    }
-
-    private var sync: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle("Sync with iCloud", isOn: $settings.syncsWithICloud).tint(.accentColor)
-            Text(cloud.problem ?? "Your day, with your Mac and other devices. 5pm on your iPhone syncs by itself.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        }
     }
 
     /// A small copy of the screen, drawn at a Watch's size, then scaled down.
