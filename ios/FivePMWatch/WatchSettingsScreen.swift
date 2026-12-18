@@ -11,7 +11,6 @@ struct WatchSettingsScreen: View {
 
     var body: some View {
         List {
-            WatchDaySection(settings: settings)
             Section {
                 VStack(spacing: 16) {
                     TimelineView(.justAfterEveryMinute) { context in
@@ -26,6 +25,7 @@ struct WatchSettingsScreen: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
+            WatchDaySection(settings: settings)
             if CloudSync.isAvailable {
                 Toggle(isOn: $settings.syncsWithICloud) {
                     Text("Sync with iCloud")
