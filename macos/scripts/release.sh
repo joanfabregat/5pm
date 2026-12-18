@@ -42,6 +42,13 @@ notarize() { # <file to submit> <file to staple>
 rm -rf "$OUT"
 mkdir -p "$OUT"
 scripts/bundle.sh
+# macOS refuses to start an app whose iCloud permissions don't match its provisioning profile.
+if [[ -f "$APP/Contents/embedded.provisionprofile" ]]; then
+    "$APP/Contents/MacOS/FivePM" &
+    sleep 10
+    kill -0 $! || { echo "The signed app does not start" >&2; exit 1; }
+    kill $!
+fi
 ditto -c -k --keepParent "$APP" "$WORK/5pm.zip"
 notarize "$WORK/5pm.zip" "$APP"
 

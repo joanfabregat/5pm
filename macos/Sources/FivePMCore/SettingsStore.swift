@@ -90,6 +90,20 @@ public final class SettingsStore: ObservableObject {
         didSet { defaults.set(warningMinutes, forKey: "warningMinutes") }
     }
 
+    /// Whether the synced settings follow the user's iCloud account.
+    @Published public var syncsWithICloud: Bool {
+        didSet { defaults.set(syncsWithICloud, forKey: "syncsWithICloud") }
+    }
+    /// When the synced settings last changed, here or on another Mac.
+    public private(set) var syncedChangedAt: Date {
+        get { defaults.object(forKey: "syncedChangedAt") as? Date ?? .distantPast }
+        set { defaults.set(newValue, forKey: "syncedChangedAt") }
+    }
+    /// Fires after the user changes a synced setting on this Mac.
+    public let syncedChanges = PassthroughSubject<Void, Never>()
+    private var lastSynced: SyncedSettings?
+    private var syncedWatch: AnyCancellable?
+
     /// Whether the app looks for updates by itself.
     @Published public var checksForUpdates: Bool {
         didSet { defaults.set(checksForUpdates, forKey: "checksForUpdates") }
@@ -99,6 +113,33 @@ public final class SettingsStore: ObservableObject {
         var minutes = notifiesAtTarget ? [0] : []
         if warningMinutes > 0 { minutes.append(warningMinutes) }
         return minutes.flatMap { Reminder.all(for: target, minutesBefore: $0, workingDaysOnly: workingDaysOnly) }
+    }
+
+    public var synced: SyncedSettings {
+        SyncedSettings(
+            targetHour: target.hour, targetMinute: target.minute, dayStartHour: dayStart.hour,
+            dayStartMinute: dayStart.minute, countsOvertime: countsOvertime, workingDaysOnly: workingDaysOnly,
+            notifiesAtTarget: notifiesAtTarget, warningMinutes: warningMinutes, menuBarIcon: menuBarIcon.rawValue,
+            menuBarTime: menuBarTime.rawValue, menuBarColors: menuBarColors)
+    }
+
+    /// Takes the settings of another Mac. Unknown values, from a newer version of 5pm, leave the setting as it is.
+    public func apply(_ settings: SyncedSettings, changedAt: Date) {
+        let target = TargetTime(hour: settings.targetHour, minute: settings.targetMinute)
+        if TargetTime.choices.contains(target) { self.target = target }
+        let dayStart = TargetTime(hour: settings.dayStartHour, minute: settings.dayStartMinute)
+        if TargetTime.choices.contains(dayStart) { self.dayStart = dayStart }
+        countsOvertime = settings.countsOvertime
+        workingDaysOnly = settings.workingDaysOnly
+        notifiesAtTarget = settings.notifiesAtTarget
+        if settings.warningMinutes >= 0, settings.warningMinutes <= 24 * 60 { warningMinutes = settings.warningMinutes }
+        menuBarIcon = MenuBarIcon(rawValue: settings.menuBarIcon) ?? menuBarIcon
+        menuBarTime = MenuBarTime(rawValue: settings.menuBarTime) ?? menuBarTime
+        // The icon and the time can't both be hidden.
+        if menuBarIcon == .none, menuBarTime == .hidden { menuBarTime = .digits }
+        menuBarColors = settings.menuBarColors
+        lastSynced = synced
+        syncedChangedAt = changedAt
     }
 
     public var showsMenuBarTimer: Bool { mode == .menuBar || showInMenuBar }
@@ -122,6 +163,15 @@ public final class SettingsStore: ObservableObject {
         warningMinutes = defaults.integer(forKey: "warningMinutes")
         checksForUpdates = defaults.object(forKey: "checksForUpdates") as? Bool ?? true
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
+        syncsWithICloud = defaults.bool(forKey: "syncsWithICloud")
+        lastSynced = synced
+        // objectWillChange fires before the values change, so look once they have.
+        syncedWatch = objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] in
+            guard let self, synced != lastSynced else { return }
+            lastSynced = synced
+            syncedChangedAt = .now
+            syncedChanges.send()
+        }
         // The target's label depends on the Mac's 24-hour time setting.
         localeChanges = NotificationCenter.default.publisher(for: NSLocale.currentLocaleDidChangeNotification)
             .receive(on: DispatchQueue.main)
