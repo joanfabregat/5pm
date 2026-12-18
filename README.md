@@ -1,10 +1,11 @@
 <div align="center">
   <img src="assets/icon.png" alt="" width="128">
   <h1>5pm: Workday Countdown</h1>
-  <p>A tiny app for Mac, iPhone and iPad that counts down to the end of your day.</p>
+  <p>A tiny app for Mac, iPhone, iPad and Apple Watch that counts down to the end of your day.</p>
 
   ![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-7A3B69?logo=apple)
   ![iOS and iPadOS 17 or later](https://img.shields.io/badge/iOS%20%26%20iPadOS-17%2B-7A3B69?logo=apple)
+  ![watchOS 10 or later](https://img.shields.io/badge/watchOS-10%2B-7A3B69?logo=apple)
   ![Swift 6](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
   [![MIT license](https://img.shields.io/github/license/joanfabregat/5pm?color=7A3B69)](LICENSE)
 
@@ -44,11 +45,17 @@
   <img src="assets/ipad.png" alt="5pm on iPad in landscape, in the Arc and Sunset designs" width="800">
 </div>
 
+## On Apple Watch
+
+- **Works on its own:** set your hours, working days and overtime on the Watch, with or without 5pm on your iPhone. When both have it, they keep each other up to date.
+- **Complications:** a countdown with a bar, the sun path and a timer dial.
+- **The same look:** both designs and the five color themes, chosen on the Watch.
+
 ## Install
 
-5pm is coming to the App Store, which will be the only place to get it. Until then, [join the beta on TestFlight](https://testflight.apple.com/join/tJTzCSKw): install Apple's TestFlight app from the App Store, then open the link on your Mac, iPhone or iPad. It needs macOS 14 or later, on Apple silicon or Intel, or iOS or iPadOS 17 or later. Liquid Glass needs macOS 26.
+5pm is coming to the App Store, which will be the only place to get it. Until then, [join the beta on TestFlight](https://testflight.apple.com/join/tJTzCSKw): install Apple's TestFlight app from the App Store, then open the link on your Mac, iPhone or iPad. The Watch app comes with the iPhone app. 5pm needs macOS 14 or later, on Apple silicon or Intel, iOS or iPadOS 17 or later, or watchOS 10 or later. Liquid Glass needs macOS 26.
 
-To add a widget on the Mac, right-click the desktop, choose **Edit Widgets** and search for "5pm". On iPhone and iPad, touch and hold the Home Screen, then tap **Edit** and **Add Widget**.
+To add a widget on the Mac, right-click the desktop, choose **Edit Widgets** and search for "5pm". On iPhone and iPad, touch and hold the Home Screen, then tap **Edit** and **Add Widget**. On Apple Watch, touch and hold the watch face, tap **Edit**, and swipe to the complications.
 
 ## Building from source
 
@@ -59,7 +66,7 @@ macos/scripts/test.sh      # Run the tests
 macos/scripts/bundle.sh    # Build macos/build/5pm.app
 ```
 
-The iPhone and iPad app is in [`ios`](ios). It needs Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes its Xcode project:
+The iPhone, iPad and Watch apps are in [`ios`](ios). They need Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which makes their Xcode project:
 
 ```bash
 cd ios && xcodegen && open FivePM.xcodeproj
@@ -74,6 +81,9 @@ cd ios && xcodegen && open FivePM.xcodeproj
 | `macos/Sources/FivePMWidget` | The Mac widget extension |
 | `ios/FivePM` | The iPhone and iPad app |
 | `ios/FivePMWidget` | The iPhone and iPad widget extension |
+| `ios/FivePMWatch` | The Watch app |
+| `ios/FivePMWatchWidget` | The Watch complications |
+| `ios/Shared` | What the iPhone and Watch apps share |
 
 How releases are built and published is described in [RELEASING.md](.github/RELEASING.md).
 
