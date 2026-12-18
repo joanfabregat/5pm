@@ -1,8 +1,8 @@
 name: TestFlight
 
-# Sends the App Store edition of each version tag to App Store Connect, as a TestFlight build. Nothing is
-# submitted for review: that stays a decision made by hand in App Store Connect. It runs apart from the GitHub
-# release, so that a problem here never holds that one up. It can also be started by hand, to try it out.
+# Sends each version tag to App Store Connect, as a TestFlight build: the App Store is the only way 5pm ships.
+# Nothing is submitted for review: that stays a decision made by hand in App Store Connect. It can also be
+# started by hand, to try it out.
 on:
   push:
     tags:

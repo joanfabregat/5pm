@@ -1,6 +1,6 @@
 import Foundation
 
-/// The settings that follow the user from Mac to Mac. The window, the mode and the updates stay on each Mac.
+/// The settings that follow the user from Mac to Mac. The window and the mode stay on each Mac.
 public struct SyncedSettings: Codable, Equatable, Sendable {
     public var targetHour, targetMinute: Int
     public var dayStartHour, dayStartMinute: Int

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// A standard settings window: it fits its content, and changes apply at once.
 final class SettingsWindow: NSWindow {
-    init(settings: SettingsStore, updater: Updater, notifier: Notifier, cloud: CloudSync) {
+    init(settings: SettingsStore, notifier: Notifier, cloud: CloudSync) {
         super.init(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isRestorable = false
@@ -12,7 +12,7 @@ final class SettingsWindow: NSWindow {
         let tabs = NSTabViewController()
         tabs.tabStyle = .toolbar
         tabs.tabViewItems = [
-            Self.tab("General", "gearshape", GeneralSettings(settings: settings, updater: updater, cloud: cloud)),
+            Self.tab("General", "gearshape", GeneralSettings(settings: settings, cloud: cloud)),
             Self.tab("Window", "macwindow", WindowSettings(settings: settings)),
             Self.tab("Menu Bar", "menubar.rectangle", MenuBarSettings(settings: settings)),
             Self.tab("Notifications", "bell", NotificationSettings(settings: settings, notifier: notifier)),
@@ -38,7 +38,6 @@ final class SettingsWindow: NSWindow {
 
 private struct GeneralSettings: View {
     @ObservedObject var settings: SettingsStore
-    @ObservedObject var updater: Updater
     @ObservedObject var cloud: CloudSync
 
     var body: some View {
@@ -97,25 +96,6 @@ private struct GeneralSettings: View {
                     Toggle(isOn: $settings.syncsWithICloud) {
                         Text("Sync with iCloud")
                         Text(cloud.problem ?? "Times, notifications and the menu bar. Each Mac keeps its own window.")
-                    }
-                }
-            }
-            if updater.isEnabled {
-                Section {
-                    LabeledContent {
-                        if updater.availableVersion != nil {
-                            Button("Update…", action: updater.installUpdate).buttonStyle(.borderedProminent)
-                        } else {
-                            Button("Check for Updates") { updater.check(showsResult: true) }
-                                .disabled(updater.status == .checking)
-                        }
-                    } label: {
-                        Text("Version \(Bundle.main.shortVersion)")
-                        if let status = updater.statusText { Text(status) }
-                    }
-                    Toggle(isOn: $settings.checksForUpdates) {
-                        Text("Check for updates automatically")
-                        Text("Once a day, in the background")
                     }
                 }
             }

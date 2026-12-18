@@ -105,11 +105,6 @@ public final class SettingsStore: ObservableObject {
     private var lastSynced: SyncedSettings?
     private var syncedWatch: AnyCancellable?
 
-    /// Whether the app looks for updates by itself.
-    @Published public var checksForUpdates: Bool {
-        didSet { defaults.set(checksForUpdates, forKey: "checksForUpdates") }
-    }
-
     public var reminders: [Reminder] {
         var minutes = notifiesAtTarget ? [0] : []
         if warningMinutes > 0 { minutes.append(warningMinutes) }
@@ -162,7 +157,6 @@ public final class SettingsStore: ObservableObject {
         workingDays = Self.workingDays(in: defaults)
         notifiesAtTarget = defaults.bool(forKey: "notifiesAtTarget")
         warningMinutes = defaults.integer(forKey: "warningMinutes")
-        checksForUpdates = defaults.object(forKey: "checksForUpdates") as? Bool ?? true
         transparency = defaults.object(forKey: "transparency") == nil ? 0.4 : defaults.double(forKey: "transparency")
         syncsWithICloud = defaults.bool(forKey: "syncsWithICloud")
         lastSynced = synced
