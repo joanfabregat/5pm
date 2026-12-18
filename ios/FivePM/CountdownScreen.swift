@@ -44,6 +44,7 @@ struct CountdownScreen: View {
                     .padding(16)
                     .contentShape(.rect)
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Settings")
         }
         .sheet(isPresented: $showsSettings) {
