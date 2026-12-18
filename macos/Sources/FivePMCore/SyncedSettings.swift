@@ -79,4 +79,14 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
         if remoteChangedAt == localChangedAt { return .nothing }
         return remoteChangedAt > localChangedAt ? .apply : .send
     }
+
+    /// What to do with the settings that a paired iPhone or Watch sent. The newest change wins, and the iPhone wins a
+    /// tie, such as before the first change. Only one of the two ever answers, so they can't go back and forth.
+    public static func decideBetweenPair(
+        remote: SyncedSettings, remoteChangedAt: Date, local: SyncedSettings, localChangedAt: Date, onWatch: Bool
+    ) -> Decision {
+        if remote == local { return .nothing }
+        if remoteChangedAt == localChangedAt { return onWatch ? .apply : .send }
+        return remoteChangedAt > localChangedAt ? .apply : .send
+    }
 }

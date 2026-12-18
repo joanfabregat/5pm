@@ -1,3 +1,4 @@
+import FivePMCore
 import SwiftUI
 
 /// Half an ellipse over a horizon. During the day the sun climbs from the left end and sets at the right one,
@@ -103,7 +104,7 @@ public struct WeekStrip: View {
 
     public var body: some View {
         HStack(spacing: 4 * scale) {
-            ForEach((0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }, id: \.self) { weekday in
+            ForEach(calendar.weekdaysInOrder, id: \.self) { weekday in
                 let isToday = weekday == today
                 let isOn = workingDays.contains(weekday)
                 Text(calendar.veryShortStandaloneWeekdaySymbols[weekday - 1])

@@ -33,9 +33,9 @@ public enum MenuBarTime: String, CaseIterable, Sendable {
 /// Settings shared by the app and its widget through the app group.
 @MainActor
 public final class SettingsStore: ObservableObject {
-    /// iOS wants the "group." prefix, and the Mac app predates it. Devices share settings through iCloud, not
-    /// through this group, so the two names never need to meet.
-    #if os(iOS)
+    /// iOS and watchOS want the "group." prefix, and the Mac app predates it. Devices share settings through
+    /// iCloud, not through this group, so the two names never need to meet.
+    #if !os(macOS)
     nonisolated public static let appGroup = "group.com.joanfabregat.5pm"
     #else
     nonisolated public static let appGroup = "9Z34JKBNG5.com.joanfabregat.5pm"
@@ -106,7 +106,7 @@ public final class SettingsStore: ObservableObject {
         get { defaults.object(forKey: "syncedChangedAt") as? Date ?? .distantPast }
         set { defaults.set(newValue, forKey: "syncedChangedAt") }
     }
-    /// Fires after the user changes a synced setting on this Mac.
+    /// Fires when iCloud needs the synced settings: after the user changes one here, or on a paired Watch or iPhone.
     public let syncedChanges = PassthroughSubject<Void, Never>()
     private var lastSynced: SyncedSettings?
     private var syncedWatch: AnyCancellable?
@@ -142,6 +142,13 @@ public final class SettingsStore: ObservableObject {
         menuBarColors = settings.menuBarColors
         lastSynced = synced
         syncedChangedAt = changedAt
+    }
+
+    /// Sets a starting value for a new user. It doesn't count as a change, so it never replaces what the user chose on
+    /// another device.
+    public func suggest(_ change: (SettingsStore) -> Void) {
+        change(self)
+        lastSynced = synced
     }
 
     public var showsMenuBarTimer: Bool { mode == .menuBar || showInMenuBar }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+    <key>CFBundleName</key><string>5pm</string>
+    <key>CFBundleDisplayName</key><string>5pm</string>
+    <key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+    <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>NSHumanReadableCopyright</key><string>© Joan Fabrégat</string>
+    <key>WKApplication</key><true/>
+    <!-- It comes with the iPhone app, and works without it. -->
+    <key>WKCompanionAppBundleIdentifier</key><string>com.joanfabregat.5pm</string>
+    <key>WKRunsIndependentlyOfCompanionApp</key><true/>
+    <!-- Other devices announce iCloud changes by silent push. -->
+    <key>UIBackgroundModes</key>
+    <array><string>remote-notification</string></array>
+</dict>
+</plist>

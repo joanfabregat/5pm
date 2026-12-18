@@ -1,13 +1,13 @@
 // swift-tools-version:6.1
 import PackageDescription
 
-// The Mac app is built from this package by scripts/bundle.sh. The iPhone and iPad app, in ../ios, uses its
-// libraries: the core, the parts of the app both share, and the widgets.
+// The Mac app is built from this package by scripts/bundle.sh. The iPhone, iPad and Watch apps, in
+// ../ios, use its libraries: the core, the parts that the apps share, and the widgets.
 let extensionSafe: [SwiftSetting] = [.unsafeFlags(["-application-extension"])]
 
 let package = Package(
     name: "FivePM",
-    platforms: [.macOS(.v14), .iOS(.v17)],
+    platforms: [.macOS(.v14), .iOS(.v17), .watchOS(.v10)],
     products: [
         .library(name: "FivePMCore", targets: ["FivePMCore"]),
         .library(name: "FivePMKit", targets: ["FivePMKit"]),

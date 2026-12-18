@@ -1,3 +1,4 @@
+import FivePMCore
 import SwiftUI
 
 /// One letter per day, in the order of the user's region, to turn each day on or off.
@@ -13,7 +14,7 @@ public struct WorkingDaysPicker: View {
 
     public var body: some View {
         HStack(spacing: size * 0.23) {
-            ForEach(order, id: \.self) { weekday in
+            ForEach(calendar.weekdaysInOrder, id: \.self) { weekday in
                 let isOn = days.contains(weekday)
                 let name = calendar.standaloneWeekdaySymbols[weekday - 1]
                 Button {
@@ -33,10 +34,5 @@ public struct WorkingDaysPicker: View {
                 .accessibilityAddTraits(isOn ? .isSelected : [])
             }
         }
-    }
-
-    /// Weekdays from the first day of the week in the user's region.
-    private var order: [Int] {
-        (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 + 1 }
     }
 }

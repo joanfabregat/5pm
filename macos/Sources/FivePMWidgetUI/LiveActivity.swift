@@ -43,7 +43,7 @@ public struct CountdownLiveActivity: Widget {
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    TimeLeftText(state: state, isOver: isOver)
+                    TimeLeftText(state: state, isOver: isOver, width: 100, alignment: .trailing)
                         .font(SpaceGrotesk.font(size: 28, weight: 700, tabularDigits: true))
                         .foregroundStyle(.white)
                         .padding(.trailing, 4)
@@ -56,10 +56,9 @@ public struct CountdownLiveActivity: Widget {
                 Image(systemName: isOver ? "moon.fill" : "sun.horizon.fill")
                     .foregroundStyle(Sky.sun)
             } compactTrailing: {
-                TimeLeftText(state: state, isOver: isOver)
+                TimeLeftText(state: state, isOver: isOver, width: 56, alignment: .trailing)
                     .font(.body.monospacedDigit().weight(.semibold))
                     .foregroundStyle(Sky.sun)
-                    .frame(maxWidth: 64)
             } minimal: {
                 ProgressView(timerInterval: state.start...state.end, countsDown: true) {
                     EmptyView()
@@ -82,22 +81,50 @@ private enum Sky {
     static let cream = Color(red: 1, green: 0.945, blue: 0.89)
 }
 
-/// "7:19:42", counting down to the end, then up from it in overtime. "0:00" without overtime.
+/// "7:19", then "59 min" in the last hour, counting down to the end, then up from it in overtime.
 private struct TimeLeftText: View {
     let state: CountdownAttributes.ContentState
     let isOver: Bool
+    /// The system picks the longest way to write the time that fits: with more room it writes "7 hr 19 min".
+    let width: CGFloat
+    let alignment: TextAlignment
 
     var body: some View {
+        if #available(iOS 18, *) {
+            Text(.currentDate, format: format)
+                .textVariant(.sizeDependent)
+                .monospacedDigit()
+                .lineLimit(1)
+                // The text fills the width it is given.
+                .multilineTextAlignment(alignment)
+                .frame(width: width)
+        } else {
+            // Before iOS 18, the system only counts with seconds, which need more room.
+            withSeconds
+                .monospacedDigit()
+                .multilineTextAlignment(alignment)
+                .frame(maxWidth: width * 1.25)
+        }
+    }
+
+    /// In whole minutes, rounded down like the app's own countdown. It stops at 0 without overtime.
+    @available(iOS 18, *) private var format: SystemFormatStyle.Timer {
+        isOver && state.countsOvertime
+            ? .timer(
+                countingUpIn: state.end..<state.end.addingTimeInterval(24 * 3600), maxFieldCount: 2,
+                maxPrecision: .seconds(60))
+            : .timer(countingDownIn: state.start..<state.end, maxFieldCount: 2, maxPrecision: .seconds(60))
+    }
+
+    private var withSeconds: Text {
         if isOver, !state.countsOvertime {
             Text("0:00")
         } else if isOver {
             // A timer counts up from a date in the past.
             Text(state.end, style: .timer)
-                .monospacedDigit()
         } else {
             // As digits, where a plain timer may spell "2 hours, 14 minutes" out.
             Text(timerInterval: state.start...state.end, countsDown: true)
-                .monospacedDigit()
         }
     }
 }
@@ -130,10 +157,9 @@ private struct LockScreenView: View {
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                TimeLeftText(state: state, isOver: isOver)
+                TimeLeftText(state: state, isOver: isOver, width: 140, alignment: .leading)
                     .font(SpaceGrotesk.font(size: 40, weight: 700, tabularDigits: true))
                     .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
                 DayProgress(state: state, isOver: isOver)
             }
             Image(systemName: isOver ? "moon.fill" : "sun.horizon.fill")

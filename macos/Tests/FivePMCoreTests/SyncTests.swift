@@ -43,6 +43,33 @@ private let early = Date(timeIntervalSince1970: 1_000), late = Date(timeInterval
     withExtendedLifetime(watch) {}
 }
 
+@Test func pairedDevicesAgree() {
+    let a = SyncedSettings.sample
+    var b = a
+    b.targetHour = 18
+    for (phoneDate, watchDate) in [(early, late), (late, early), (early, early)] {
+        let onPhone = SyncedSettings.decideBetweenPair(
+            remote: b, remoteChangedAt: watchDate, local: a, localChangedAt: phoneDate, onWatch: false)
+        let onWatch = SyncedSettings.decideBetweenPair(
+            remote: a, remoteChangedAt: phoneDate, local: b, localChangedAt: watchDate, onWatch: true)
+        // One takes the other's settings, and the other keeps its own.
+        #expect(Set([onPhone, onWatch]) == [.apply, .send])
+        #expect((onPhone == .apply) == (watchDate > phoneDate))
+    }
+    #expect(SyncedSettings.decideBetweenPair(
+        remote: a, remoteChangedAt: late, local: a, localChangedAt: early, onWatch: true) == .nothing)
+}
+
+@MainActor @Test func startingValuesAreNotChanges() async throws {
+    let settings = store()
+    var changes = 0
+    let watch = settings.syncedChanges.sink { changes += 1 }
+    settings.suggest { $0.workingDays = [2, 3, 4] }
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(settings.workingDays == [2, 3, 4] && changes == 0 && settings.syncedChangedAt == .distantPast)
+    withExtendedLifetime(watch) {}
+}
+
 @MainActor @Test func keepsTheTimerVisible() {
     let settings = store()
     var remote = settings.synced
