@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Under the iCloud switch: when this device last synced, as "2 min ago", and a link to sync now.
+/// Under the iCloud switch: when this device last synced, as "2 min ago", in a "Sync now" row.
 public struct SyncStatus: View {
     @ObservedObject var cloud: CloudSync
 
@@ -9,19 +9,17 @@ public struct SyncStatus: View {
     public var body: some View {
         // Once a minute, so that "1 min ago" moves on.
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    when(context.date)
-                    Spacer(minLength: 8)
-                    button
+            Button { cloud.syncNow() } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Sync now").foregroundStyle(.tint)
+                    when(context.date).font(.footnote)
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    when(context.date)
-                    button
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .disabled(cloud.isSyncing)
         }
-        .font(.footnote)
     }
 
     private func when(_ now: Date) -> some View {
@@ -35,12 +33,6 @@ public struct SyncStatus: View {
             }
         }
         .foregroundStyle(.secondary)
-    }
-
-    private var button: some View {
-        Button("Sync now") { cloud.syncNow() }
-            .disabled(cloud.isSyncing)
-            .buttonStyle(.borderless)
     }
 
     /// "just now" for the first minute, then "2 min ago", "3 hr ago", "5 days ago".
