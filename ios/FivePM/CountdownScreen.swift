@@ -124,7 +124,7 @@ struct ArcLayout: View {
             DayArc(
                 progress: day.progress, isOvertime: day.countdown.isOvertime, isDayOff: false,
                 start: settings.dayStart.label, end: settings.target.label, scale: scale,
-                colors: palette.arc(isDayOff: day.isDayOff)
+                colors: palette.arc(isDayOff: day.isDayOff), showsHorizon: false
             ) { EmptyView() }
             .aspectRatio(1.85, contentMode: .fit)
             // DayArc draws its horizon 16 points above its bottom, times its scale.

@@ -14,12 +14,15 @@ public struct DayArc<Label: View>: View {
     let scale: CGFloat
     let colors: SkyColors
     let label: Label
+    /// Whether to draw the horizon. Over a sea, its edge is the horizon already.
+    let showsHorizon: Bool
 
     public init(
         progress: Double?, isOvertime: Bool, isDayOff: Bool, start: String, end: String, scale: CGFloat = 1,
-        colors: SkyColors = .standard,
+        colors: SkyColors = .standard, showsHorizon: Bool = true,
         @ViewBuilder label: () -> Label
     ) {
+        self.showsHorizon = showsHorizon
         (self.progress, self.isOvertime, self.isDayOff) = (progress, isOvertime, isDayOff)
         (self.start, self.end, self.scale, self.colors, self.label) = (start, end, scale, colors, label())
     }
@@ -33,19 +36,22 @@ public struct DayArc<Label: View>: View {
             let shown = progress ?? (isOvertime ? 1 : 0)
             let color = isDayOff ? colors.label : colors.sun
             ZStack {
-                Path {
-                    $0.move(to: CGPoint(x: 6 * scale, y: center.y))
-                    $0.addLine(to: CGPoint(x: size.width - 6 * scale, y: center.y))
-                }
+                if showsHorizon {
+                    Path {
+                        $0.move(to: CGPoint(x: 6 * scale, y: center.y))
+                        $0.addLine(to: CGPoint(x: size.width - 6 * scale, y: center.y))
+                    }
                     .stroke(colors.line, lineWidth: scale)
+                }
                 // The arc stops at the horizon: its rounded ends would otherwise poke below it.
                 ZStack {
-                    Self.arc(center: center, radius: radius, to: 1)
+                    // Only the part still ahead: the filled part is see-through, and would show the dashes.
+                    Self.arc(center: center, radius: radius, from: shown, to: 1)
                         .stroke(
                             colors.line,
                             style: StrokeStyle(lineWidth: 2 * scale, dash: [3 * scale, 4 * scale]))
                     if shown > 0 {
-                        Self.arc(center: center, radius: radius, to: shown)
+                        Self.arc(center: center, radius: radius, from: 0, to: shown)
                             .stroke(color, style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round))
                     }
                 }
@@ -80,11 +86,11 @@ public struct DayArc<Label: View>: View {
         return CGPoint(x: center.x + radius.width * cos(angle), y: center.y - radius.height * sin(angle))
     }
 
-    private static func arc(center: CGPoint, radius: CGSize, to progress: Double) -> Path {
+    private static func arc(center: CGPoint, radius: CGSize, from start: Double, to end: Double) -> Path {
         Path { path in
-            path.move(to: point(center: center, radius: radius, at: 0))
+            path.move(to: point(center: center, radius: radius, at: start))
             for step in 1...60 {
-                path.addLine(to: point(center: center, radius: radius, at: progress * Double(step) / 60))
+                path.addLine(to: point(center: center, radius: radius, at: start + (end - start) * Double(step) / 60))
             }
         }
     }
