@@ -23,6 +23,7 @@ struct WatchSettingsScreen: View {
                     Text(cloud.problem ?? "Your day, with your Mac and other devices. 5pm on your iPhone syncs by itself.")
                 }
                 .tint(.accentColor)
+                if settings.syncsWithICloud { SyncStatus(cloud: cloud) }
             }
         }
         .navigationTitle("Settings")

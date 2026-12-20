@@ -9,6 +9,10 @@ import Security
 public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// What went wrong, in words for the user.
     @Published public private(set) var problem: String?
+    /// When this device last reached iCloud: it fetched the other devices' changes, or iCloud saved its own.
+    @Published public private(set) var lastSynced: Date?
+    /// Whether a sync that the user asked for is under way.
+    @Published public private(set) var isSyncing = false
 
     private let settings: SettingsStore
     private var engine: CKSyncEngine?
@@ -63,7 +67,31 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         set { defaults.set(newValue, forKey: "cloudJoinsByDate") }
     }
 
-    public init(settings: SettingsStore) { self.settings = settings }
+    public init(settings: SettingsStore) {
+        self.settings = settings
+        lastSynced = settings.defaults.object(forKey: "cloudLastSync") as? Date
+    }
+
+    /// Fetches the other devices' changes and sends this device's, now, for "Sync now".
+    public func syncNow() {
+        guard let engine, catchingUp == nil, !isSyncing else { return }
+        isSyncing = true
+        Task { [weak self] in
+            do {
+                try await engine.fetchChanges()
+                try await engine.sendChanges()
+                if let self, self.engine === engine { fetched() }
+            } catch {
+                if let self, self.engine === engine { report(error) }
+            }
+            self?.isSyncing = false
+        }
+    }
+
+    private func reached() {
+        lastSynced = .now
+        defaults.set(lastSynced, forKey: "cloudLastSync")
+    }
 
     /// Turns sync on with settings that the user took from iCloud and may have changed since: the newer settings
     /// win, and not iCloud's, as they would for a device that joins.
@@ -118,6 +146,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// A fetch got through, so a connection problem is over. A change that iCloud refused is sent again, and its
     /// problem stays on show until it is saved.
     private func fetched() {
+        reached()
         if hasUnsentChange { send() } else { problem = nil }
     }
 
@@ -145,8 +174,10 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         engine = nil
         isSending = false
         sendsAgain = false
+        isSyncing = false
+        lastSynced = nil
         // The next time sync is turned on, this device joins again: iCloud may have changed meanwhile.
-        for key in ["cloudEngine", "cloudJoined", "cloudRecord", "cloudUnsent", "cloudJoinsByDate"] {
+        for key in ["cloudEngine", "cloudJoined", "cloudRecord", "cloudUnsent", "cloudJoinsByDate", "cloudLastSync"] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -162,6 +193,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                     catchingUp = nil
                     problem = nil
                     hasJoined = true
+                    reached()
                     joinsByDate = false
                     // Nothing in iCloud yet: this device's settings are the first.
                     if savedRecord == nil { send() }
@@ -248,6 +280,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                 }
             }
             if event.failedRecordSaves.isEmpty, !event.savedRecords.isEmpty {
+                reached()
                 hasUnsentChange = false
                 problem = nil
             }
