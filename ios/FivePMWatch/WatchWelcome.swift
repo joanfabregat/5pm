@@ -47,27 +47,16 @@ struct WatchWelcome: View {
 
     var body: some View {
         NavigationStack {
-            GeometryReader { geometry in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 10) {
-                        content
-                        Spacer(minLength: 0)
-                        // Down to the sea, which hides its lower half.
-                        IconSun(sun: palette.sun, face: palette.face)
-                            .frame(width: 34, height: 34)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 14)
-                            .padding(.bottom, -15)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .topLeading)
-                    .padding(.horizontal, 4)
-                    .id(step)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    content
+                    // After the content, so that it takes no room from it: the crown scrolls down to it.
+                    bottom
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+                .id(step)
             }
-            // Always in sight, with the content scrolling above it.
-            .safeAreaInset(edge: .bottom, spacing: 0) { bottom }
-            // The sea reaches the bottom edge, and the button stays clear of the rounded corners.
-            .ignoresSafeArea(edges: .bottom)
             .scrollBounceBehavior(.basedOnSize)
             .background(palette.sky.ignoresSafeArea())
             .foregroundStyle(palette.ink)
@@ -188,14 +177,16 @@ struct WatchWelcome: View {
                     .padding(.top, 2)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(10)
         .frame(maxWidth: .infinity)
-        .background(
-            UnevenRoundedRectangle(topLeadingRadius: 16, topTrailingRadius: 16, style: .continuous)
-                .fill(palette.sea)
-                .ignoresSafeArea(edges: .bottom))
+        .background(palette.sea, in: .rect(cornerRadius: 18, style: .continuous))
+        // The sun sets behind the sea.
+        .background(alignment: .top) {
+            IconSun(sun: palette.sun, face: palette.face)
+                .frame(width: 34, height: 34)
+                .offset(y: -34 * 0.55)
+        }
+        .padding(.top, 26)
     }
 
     private var buttonTitle: LocalizedStringKey {
