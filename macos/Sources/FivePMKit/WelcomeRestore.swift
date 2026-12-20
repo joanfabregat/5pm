@@ -108,6 +108,9 @@ public final class WelcomeRestore: ObservableObject {
 
     /// Puts back the settings that were there before, without sync.
     public func startFresh() {
+        // Taken already, and the user came back: sync goes off first, so that iCloud keeps the other devices'
+        // settings.
+        if settings.syncsWithICloud { settings.syncsWithICloud = false }
         if let before { settings.apply(before.settings, changedAt: before.changedAt) }
         before = nil
         state = .nothing

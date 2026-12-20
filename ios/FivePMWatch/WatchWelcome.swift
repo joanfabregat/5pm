@@ -55,8 +55,9 @@ struct WatchWelcome: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 4)
-                .id(step)
             }
+            // A new scroll view for each step, so that each starts at the top.
+            .id(step)
             .scrollBounceBehavior(.basedOnSize)
             .background(palette.sky.ignoresSafeArea())
             .foregroundStyle(palette.ink)
