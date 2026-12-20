@@ -170,11 +170,11 @@ struct WatchWelcome: View {
             .background(palette.glow, in: .capsule)
             .buttonStyle(.plain)
             if step == .day, restore.found != nil {
-                Button("Start fresh") { restore.startFresh() }
-                    .font(.footnote)
-                    .foregroundStyle(palette.glow)
-                    .buttonStyle(.plain)
-                    .padding(.top, 2)
+                link("Start fresh") { restore.startFresh() }
+            } else if let index = steps.firstIndex(of: step), index > 0 {
+                link("Back") {
+                    withAnimation(.easeInOut(duration: 0.3)) { step = steps[index - 1] }
+                }
             }
         }
         .padding(10)
@@ -187,6 +187,17 @@ struct WatchWelcome: View {
                 .offset(y: -34 * 0.55)
         }
         .padding(.top, 26)
+    }
+
+    /// A second, quieter choice under the button.
+    private func link(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.footnote)
+            .foregroundStyle(palette.glow)
+            .frame(maxWidth: .infinity, minHeight: 28)
+            .contentShape(.rect)
+            .buttonStyle(.plain)
+            .padding(.top, 2)
     }
 
     private var buttonTitle: LocalizedStringKey {
