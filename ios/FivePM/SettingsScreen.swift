@@ -115,6 +115,7 @@ struct SettingsScreen: View {
                 Text("Sync with iCloud")
                 Text(cloud.problem ?? "Times, working days and notifications, with your Mac and other devices.")
             }
+            if settings.syncsWithICloud { SyncStatus(cloud: cloud) }
         }
     }
 

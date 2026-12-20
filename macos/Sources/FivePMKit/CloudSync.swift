@@ -9,6 +9,10 @@ import Security
 public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// What went wrong, in words for the user.
     @Published public private(set) var problem: String?
+    /// When this device last reached iCloud: it fetched the other devices' changes, or iCloud saved its own.
+    @Published public private(set) var lastSynced: Date?
+    /// Whether a sync that the user asked for is under way.
+    @Published public private(set) var isSyncing = false
 
     private let settings: SettingsStore
     private var engine: CKSyncEngine?
@@ -56,7 +60,66 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         set { defaults.set(newValue.map(Self.encode), forKey: "cloudRecord") }
     }
 
-    public init(settings: SettingsStore) { self.settings = settings }
+    /// Whether this device, as it joins, keeps the newer settings, instead of iCloud's. Set when the user took
+    /// iCloud's settings in the welcome and may have changed them since.
+    private var joinsByDate: Bool {
+        get { defaults.bool(forKey: "cloudJoinsByDate") }
+        set { defaults.set(newValue, forKey: "cloudJoinsByDate") }
+    }
+
+    public init(settings: SettingsStore) {
+        self.settings = settings
+        lastSynced = settings.defaults.object(forKey: "cloudLastSync") as? Date
+    }
+
+    /// Fetches the other devices' changes and sends this device's, now, for "Sync now".
+    public func syncNow() {
+        guard let engine, catchingUp == nil, !isSyncing else { return }
+        isSyncing = true
+        Task { [weak self] in
+            do {
+                try await engine.fetchChanges()
+                try await engine.sendChanges()
+                if let self, self.engine === engine { fetched() }
+            } catch {
+                if let self, self.engine === engine { report(error) }
+            }
+            self?.isSyncing = false
+        }
+    }
+
+    private func reached() {
+        lastSynced = .now
+        defaults.set(lastSynced, forKey: "cloudLastSync")
+    }
+
+    /// Turns sync on with settings that the user took from iCloud and may have changed since: the newer settings
+    /// win, and not iCloud's, as they would for a device that joins.
+    public func turnOnWithRestoredSettings() {
+        joinsByDate = true
+        settings.syncsWithICloud = true
+    }
+
+    /// What iCloud holds, read without turning sync on. Nil when it holds nothing, can't be reached, or takes longer
+    /// than `timeout`.
+    public static func saved(timeout: Duration = .seconds(6)) async -> SavedSettings? {
+        guard let container else { return nil }
+        let database = CKContainer(identifier: container).privateCloudDatabase
+        let id = recordID
+        return await withTaskGroup(of: SavedSettings?.self) { group in
+            group.addTask {
+                guard let record = try? await database.record(for: id) else { return nil }
+                return SavedSettings(record)
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
 
     public func start() {
         guard Self.isAvailable else { return }
@@ -83,6 +146,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// A fetch got through, so a connection problem is over. A change that iCloud refused is sent again, and its
     /// problem stays on show until it is saved.
     private func fetched() {
+        reached()
         if hasUnsentChange { send() } else { problem = nil }
     }
 
@@ -110,8 +174,10 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         engine = nil
         isSending = false
         sendsAgain = false
+        isSyncing = false
+        lastSynced = nil
         // The next time sync is turned on, this device joins again: iCloud may have changed meanwhile.
-        for key in ["cloudEngine", "cloudJoined", "cloudRecord", "cloudUnsent"] {
+        for key in ["cloudEngine", "cloudJoined", "cloudRecord", "cloudUnsent", "cloudJoinsByDate", "cloudLastSync"] {
             defaults.removeObject(forKey: key)
         }
     }
@@ -127,6 +193,8 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                     catchingUp = nil
                     problem = nil
                     hasJoined = true
+                    reached()
+                    joinsByDate = false
                     // Nothing in iCloud yet: this device's settings are the first.
                     if savedRecord == nil { send() }
                     return
@@ -152,15 +220,12 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     private func receive(_ record: CKRecord) {
         guard record.recordID == Self.recordID else { return }
         savedRecord = record
-        guard let data = (record.encryptedValues["settings"] as String?).map({ Data($0.utf8) }),
-            let remote = try? JSONDecoder().decode(SyncedSettings.self, from: data),
-            let changedAt = record.encryptedValues["changedAt"] as Date?
-        else { return }
+        guard let saved = SavedSettings(record) else { return }
         switch SyncedSettings.decide(
-            remote: remote, remoteChangedAt: changedAt, local: settings.synced,
-            localChangedAt: settings.syncedChangedAt, joining: !hasJoined)
+            remote: saved.settings, remoteChangedAt: saved.changedAt, local: settings.synced,
+            localChangedAt: settings.syncedChangedAt, joining: !hasJoined && !joinsByDate)
         {
-        case .apply: settings.apply(remote, changedAt: changedAt)
+        case .apply: settings.apply(saved.settings, changedAt: saved.changedAt)
         case .send: send()
         case .nothing: break
         }
@@ -215,6 +280,7 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                 }
             }
             if event.failedRecordSaves.isEmpty, !event.savedRecords.isEmpty {
+                reached()
                 hasUnsentChange = false
                 problem = nil
             }
@@ -249,6 +315,8 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         // Encrypted: not even Apple can read them.
         record.encryptedValues["settings"] = String(decoding: try! JSONEncoder().encode(settings.synced), as: UTF8.self)
         record.encryptedValues["changedAt"] = settings.syncedChangedAt
+        // For the welcome of a new device: "From your Mac".
+        record.encryptedValues["device"] = Device.name
         return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pending) { _ in record }
     }
 

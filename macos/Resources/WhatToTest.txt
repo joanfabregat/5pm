@@ -1,16 +1,13 @@
-5pm counts down to the end of your workday, on your Mac, iPhone, iPad and now Apple Watch.
+5pm counts down to the end of your workday, on your Mac, iPhone, iPad and Apple Watch.
 
-New on Apple Watch. Please try:
-- Installing 5pm on your Watch, and adding its complications to a watch face.
+New: a welcome on every device. Please try:
+- Deleting 5pm and installing it again on iPhone, iPad or Watch, or installing it on a new device. With iCloud sync on elsewhere, it should say "Welcome back" and offer your settings.
+- "Start fresh" instead, to set it up from scratch.
+- On Mac, choosing the window or the menu bar in the welcome.
+- Turning on a notification in the welcome: the device asks for permission only at the end.
+
+On Apple Watch, please try:
 - Changing your times or working days on the Watch or the iPhone, and checking that the other one follows.
-- Choosing a design and colors on the Watch.
 - Turning on a notification in the Watch settings. With 5pm on both your iPhone and your Watch, it should arrive only once.
-
-On iPhone, please try:
-- Turning on the Live Activity in Settings. It no longer shows seconds on iOS 18 and later.
-
-On Mac, please try:
-- The countdown in the menu bar and the window, and the 5pm widgets on your desktop.
-- Letting it run past your end time, to see the overtime and the end-of-day notification.
 
 Anything that looks wrong, confusing or ugly is worth reporting: take a screenshot in TestFlight to send it.

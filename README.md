@@ -24,6 +24,7 @@
 - **Any target:** every quarter hour of the day, in 12-hour or 24-hour time like the rest of your Mac. Type it or use the arrow keys.
 - **Working days:** pick the days that count. On the others, the menu bar timer dims and notifications stay quiet.
 - **iCloud sync:** your times, working days and notifications follow you between your Macs, iPhone and iPad. Macs share their menu bar settings too.
+- **A short welcome:** the first time 5pm opens, it asks for your workday, the window or the menu bar, and notifications. If your settings are already in iCloud, it offers them, ready to use.
 
 <div align="center">
   <img src="assets/settings.png" alt="The settings, with a choice between a window and the menu bar only" width="420">
@@ -39,6 +40,7 @@
 - **Five color themes:** Golden hour, Peach, Pink dusk, Clear sky and Ember. The sky turns dark blue when your day is over.
 - **Live Activity:** the time left on the Lock Screen and in the Dynamic Island. It is off until you turn it on.
 - **Widgets:** the same five as on the Mac, for the Home Screen. The countdown and the dial also fit the Lock Screen.
+- **A short welcome:** your workday, your design and colors, then notifications and the Live Activity. On a new iPhone or iPad, it offers the settings you already have in iCloud.
 - **The rest of the Mac app:** overtime, notifications, working days and iCloud sync.
 
 <div align="center">
@@ -51,6 +53,7 @@
 - **Complications:** a countdown with a bar, the sun path and a timer dial.
 - **Notifications:** at the target, and 5 to 60 minutes before. If your iPhone already sends them, the Watch app stays quiet.
 - **The same look:** both designs and the five color themes, chosen on the Watch.
+- **A welcome of its own:** without 5pm on your iPhone, the Watch asks for your hours, days, look and notifications, or offers your settings from iCloud. With 5pm on your iPhone, it takes the iPhone's settings and skips it.
 
 ## Install
 

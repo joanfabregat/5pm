@@ -49,7 +49,7 @@ final class WatchLink: NSObject {
             .store(in: &subscriptions)
     }
 
-    private var hasCounterpart: Bool {
+    var hasCounterpart: Bool {
         let session = WCSession.default
         guard session.activationState == .activated else { return false }
         #if os(watchOS)

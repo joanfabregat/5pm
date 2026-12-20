@@ -76,6 +76,7 @@ private struct GeneralSettings: View {
                         Text("Sync with iCloud")
                         Text(cloud.problem ?? "Times, notifications and the menu bar. Each Mac keeps its own window.")
                     }
+                    if settings.syncsWithICloud { SyncStatus(cloud: cloud) }
                 }
             }
         }

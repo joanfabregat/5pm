@@ -198,3 +198,38 @@ private struct SunArc: View {
         }
     }
 }
+
+/// The sun of the app icon, with its rays, its face and its cheeks, to set behind a sea. The rays reach out of its
+/// frame, which is the size of the sun.
+public struct IconSun: View {
+    let sun, face: Color
+
+    public init(sun: Color, face: Color) { (self.sun, self.face) = (sun, face) }
+
+    public var body: some View {
+        GeometryReader { geometry in
+            let size = min(geometry.size.width, geometry.size.height)
+            ZStack {
+                // Up, up the sides, and almost level, as on the icon.
+                ForEach([-78.0, -42, 0, 42, 78], id: \.self) { angle in
+                    Capsule()
+                        .fill(sun)
+                        .frame(width: size * 0.075, height: size * 0.17)
+                        .offset(y: -size * 0.7)
+                        .rotationEffect(.degrees(angle))
+                }
+                Circle().fill(sun)
+                ForEach([0.2, 0.8], id: \.self) { x in
+                    Circle()
+                        .fill(Color(hex: 0xF7A9A0).opacity(0.8))
+                        .frame(width: size * 0.11, height: size * 0.11)
+                        .position(x: size * x, y: size * 0.5)
+                }
+                SleepyFace().stroke(face, style: StrokeStyle(lineWidth: size * 0.045, lineCap: .round))
+            }
+            .frame(width: size, height: size)
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}

@@ -10,6 +10,11 @@ public final class Notifier: NSObject, ObservableObject {
     @Published public private(set) var permission = Permission.allowed
     /// Whether another device sends this one its notifications. They would arrive twice.
     @Published public var isHandledElsewhere = false
+    /// Whether to wait before asking for permission, while the welcome shows: it asks once the user has seen what
+    /// the notifications are. They are scheduled meanwhile if already allowed.
+    public var defersPermission = false {
+        didSet { if oldValue, !defersPermission { checkPermission() } }
+    }
     private let settings: SettingsStore
     private var settingsChanges: AnyCancellable?
     private var isAsking = false
@@ -38,11 +43,16 @@ public final class Notifier: NSObject, ObservableObject {
     private func update() async {
         await schedule()
         // The system refuses a second request while the first one waits for an answer.
-        guard permission == .undecided, !reminders.isEmpty, !isAsking else { return }
+        guard permission == .undecided, !reminders.isEmpty, !isAsking, !defersPermission else { return }
         isAsking = true
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         isAsking = false
         await schedule()
+    }
+
+    /// Reads whether notifications are allowed, without scheduling or asking.
+    public func readPermission() async {
+        permission = await Self.currentPermission()
     }
 
     /// Schedules what the settings ask for now, without asking for permission.

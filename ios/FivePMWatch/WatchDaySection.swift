@@ -38,7 +38,7 @@ struct WatchDaySection: View {
 }
 
 /// The working days in words, and a bar per day, in the order of the user's region, to turn each day on or off.
-private struct WorkingDaysRow: View {
+struct WorkingDaysRow: View {
     @Binding var days: Set<Int>
     private let calendar = Calendar.current
 

@@ -94,7 +94,8 @@ struct WatchCountdown: View {
         DayArc(
             progress: settings.target.dayProgress(from: settings.dayStart, at: date),
             isOvertime: countdown.isOvertime, isDayOff: false, start: settings.dayStart.label,
-            end: settings.target.label, colors: palette.arc(isDayOff: isDayOff)
+            end: settings.target.label, colors: palette.arc(isDayOff: isDayOff),
+            showsHorizon: false
         ) { EmptyView() }
             .frame(width: size.width - 20, height: arcHeight)
             // DayArc draws its horizon 16 points above its bottom.
