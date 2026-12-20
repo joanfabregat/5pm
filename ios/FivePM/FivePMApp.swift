@@ -12,7 +12,9 @@ struct FivePMApp: App {
     var body: some Scene {
         WindowGroup {
             if needsWelcome {
-                WelcomeScreen(settings: model.settings) { withAnimation { needsWelcome = false } }
+                WelcomeScreen(settings: model.settings, notifier: model.notifier, cloud: model.cloud) {
+                    withAnimation { needsWelcome = false }
+                }
             } else {
                 CountdownScreen(settings: model.settings, notifier: model.notifier, cloud: model.cloud)
             }
@@ -41,6 +43,8 @@ final class AppModel: NSObject, ObservableObject, UIApplicationDelegate {
         Welcome.prepare(settings: settings)
         cloud = CloudSync(settings: settings)
         notifier = Notifier(settings: settings)
+        // The welcome says when the system will ask.
+        notifier.defersPermission = UserDefaults.standard.bool(forKey: Welcome.key)
         liveActivities = LiveActivities(settings: settings)
         watchLink = WatchLink(settings: settings)
         super.init()

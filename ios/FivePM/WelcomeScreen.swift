@@ -30,7 +30,9 @@ enum Welcome {
 /// be left as it is.
 struct WelcomeScreen: View {
     @ObservedObject var settings: SettingsStore
+    @ObservedObject var notifier: Notifier
     let finish: () -> Void
+    @StateObject private var restore: WelcomeRestore
 
     private enum Step: Int, CaseIterable { case day, screen, extras }
 
@@ -42,6 +44,13 @@ struct WelcomeScreen: View {
     @Environment(\.verticalSizeClass) private var height
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var titleHasFocus: Bool
+
+    init(settings: SettingsStore, notifier: Notifier, cloud: CloudSync, finish: @escaping () -> Void) {
+        self.settings = settings
+        self.notifier = notifier
+        self.finish = finish
+        _restore = StateObject(wrappedValue: WelcomeRestore(settings: settings, cloud: cloud))
+    }
 
     private var palette: SkyPalette { theme.palette }
     private var isTablet: Bool { width == .regular && height == .regular }
@@ -75,6 +84,9 @@ struct WelcomeScreen: View {
         .accentColor(palette.accent)
         .preferredColorScheme(palette.colorScheme)
         .dynamicTypeSize((isTablet ? .xxxLarge : .xSmall)...)
+        // The notifications step says when the system will ask.
+        .task { restore.look() }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: restore.found)
     }
 
     // MARK: Steps
@@ -83,23 +95,21 @@ struct WelcomeScreen: View {
     private func content(height: CGFloat) -> some View {
         switch step {
         case .day:
-            page("Welcome to 5pm", "A countdown to the end of your workday. When do you work?") {
-                card {
-                    TimeRow(title: "Day starts at", palette: palette, time: $settings.dayStart)
-                    Divider()
-                    TimeRow(title: "Day ends at", palette: palette, time: $settings.target)
-                }
-                card {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Working days")
-                        WorkingDaysPicker(days: $settings.workingDays, size: isTablet ? 58 : 36)
-                            .frame(maxWidth: .infinity)
+            if let saved = restore.found {
+                page("Welcome back", "Your workday, from iCloud. Change anything before you go on.") {
+                    dayCards
+                    Label {
+                        Text("\(saved.source) Stays in sync with your other devices.")
+                    } icon: {
+                        Image(systemName: "icloud")
                     }
-                    .padding(.vertical, 14)
+                    .font(.subheadline)
                 }
+            } else {
+                page("Welcome to 5pm", "A countdown to the end of your workday. When do you work?") { dayCards }
             }
         case .screen:
-            page("Pick your screen", "Both follow the sun through your day.") {
+            page("Pick your screen", "Both follow the sun through your day. Just for this \(Device.name).") {
                 card { ThemePicker(selection: $theme, size: isTablet ? 60 : 40).padding(.vertical, 14) }
                 DesignPicker(
                     settings: settings, theme: theme, selection: $design,
@@ -108,7 +118,10 @@ struct WelcomeScreen: View {
                     .padding(.top, 8)
             }
         case .extras:
-            page("Outside the app", "Both are optional, and off unless you turn them on.") {
+            page("Outside the app", restore.found == nil
+                ? "Both are optional, and off unless you turn them on."
+                : "Notifications as in iCloud. The Live Activity is just for this \(Device.name).")
+            {
                 card {
                     Toggle(isOn: $settings.notifiesAtTarget) {
                         label("Notify at \(settings.target.label)", "When your day is over")
@@ -123,6 +136,24 @@ struct WelcomeScreen: View {
                 .tint(palette.accent)
                 Text("You can also add 5pm widgets to your Home Screen and Lock Screen. Change any of this in Settings.")
                     .font(.subheadline)
+            }
+        }
+    }
+
+    private var dayCards: some View {
+        Group {
+            card {
+                TimeRow(title: "Day starts at", palette: palette, time: $settings.dayStart)
+                Divider()
+                TimeRow(title: "Day ends at", palette: palette, time: $settings.target)
+            }
+            card {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Working days")
+                    WorkingDaysPicker(days: $settings.workingDays, size: isTablet ? 58 : 36)
+                        .frame(maxWidth: .infinity)
+                }
+                .padding(.vertical, 14)
             }
         }
     }
@@ -171,6 +202,11 @@ struct WelcomeScreen: View {
             }
             .accessibilityElement()
             .accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
+            if step == .extras, asksForPermission {
+                Label("You’ll be asked to allow notifications.", systemImage: "bell")
+                    .font(.subheadline)
+                    .foregroundStyle(palette.glow)
+            }
             HStack(spacing: 12) {
                 if let previous = Step(rawValue: step.rawValue - 1) {
                     Button { go(to: previous) } label: {
@@ -183,9 +219,19 @@ struct WelcomeScreen: View {
                     .accessibilityLabel("Back")
                 }
                 Button {
-                    if let next = Step(rawValue: step.rawValue + 1) { go(to: next) } else { finish() }
+                    if step == .day {
+                        restore.accept()
+                        restore.stopLooking()
+                    }
+                    if let next = Step(rawValue: step.rawValue + 1) {
+                        go(to: next)
+                    } else {
+                        // Asks now, if a notification is on.
+                        notifier.defersPermission = false
+                        finish()
+                    }
                 } label: {
-                    Text(step == .extras ? "Start the countdown" : "Continue")
+                    Text(step == .extras ? "Start the countdown" : isRestoring ? "Use these settings" : "Continue")
                         .font(.headline)
                         .foregroundStyle(palette.onGlow)
                         .frame(maxWidth: .infinity, minHeight: buttonHeight)
@@ -194,6 +240,14 @@ struct WelcomeScreen: View {
             }
             .buttonStyle(.plain)
             .frame(maxWidth: maxWidth)
+            if isRestoring {
+                Button("Start fresh") {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { restore.startFresh() }
+                }
+                .font(.headline)
+                .foregroundStyle(palette.glow)
+                .padding(.top, -6)
+            }
         }
         .padding(.horizontal, 24)
         .padding(.top, 22)
@@ -201,12 +255,19 @@ struct WelcomeScreen: View {
         .frame(maxWidth: .infinity)
         .background(palette.sea.ignoresSafeArea())
         .background(alignment: .top) {
-            Circle()
-                .fill(palette.sun)
+            IconSun(sun: palette.sun, face: palette.face)
                 .frame(width: sunSize, height: sunSize)
-                .offset(y: -sunSize * [0.6, 0.4, 0.2][step.rawValue])
-                .accessibilityHidden(true)
+                .offset(y: -sunSize * [0.62, 0.45, 0.28][step.rawValue])
         }
+    }
+
+    /// Settings from iCloud, waiting for the user to take them.
+    private var isRestoring: Bool { step == .day && restore.found != nil }
+
+    /// Whether the system will ask for permission at the end: a notification is on, and this device hasn't been
+    /// asked yet.
+    private var asksForPermission: Bool {
+        notifier.permission == .undecided && !settings.reminders.isEmpty
     }
 
     private func go(to step: Step) {

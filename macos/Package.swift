@@ -22,7 +22,7 @@ let package = Package(
         .target(name: "FivePMWidgetUI", dependencies: ["FivePMCore"], swiftSettings: extensionSafe),
         .executableTarget(
             name: "FivePM",
-            dependencies: ["FivePMCore", "FivePMKit"]
+            dependencies: ["FivePMCore", "FivePMKit", "FivePMWidgetUI"]
         ),
         .executableTarget(
             name: "FivePMWidget",

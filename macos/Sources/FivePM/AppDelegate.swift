@@ -14,11 +14,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settings: settings, notifier: notifier, cloud: cloud)
     private lazy var aboutWindow = AboutWindow()
     private var menuBar: MenuBarController?
+    private var welcomeWindow: WelcomeWindow?
     private var subscriptions: Set<AnyCancellable> = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         SpaceGrotesk.register()
         NSApp.mainMenu = makeMainMenu()
+        let needsWelcome = Welcome.prepare(settings: settings)
+        // The welcome says when macOS will ask.
+        notifier.defersPermission = needsWelcome
         notifier.start()
         cloud.start()
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
@@ -58,10 +62,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             openSettings: { [weak self] in self?.showSettings(nil) },
             openAbout: { [weak self] in self?.showAbout(nil) })
         settings.$mode.removeDuplicates().sink { [weak self] in self?.apply($0) }.store(in: &subscriptions)
+        if needsWelcome {
+            showWelcome()
+        } else if settings.mode == .window {
+            showMainWindow(nil)
+        }
+    }
+
+    private func showWelcome() {
+        let window = WelcomeWindow(settings: settings, notifier: notifier, cloud: cloud) { [weak self] in
+            self?.welcomeWindow?.close()
+        }
+        window.delegate = self
+        welcomeWindow = window
+        // With a Dock icon until the user has chosen.
+        NSApp.setActivationPolicy(.regular)
+        window.center()
+        bringForward(window)
+    }
+
+    /// The welcome is done, or was closed: the app shows as the user chose, and macOS may ask for permission.
+    private func finishWelcome() {
+        welcomeWindow = nil
+        UserDefaults.standard.set(false, forKey: Welcome.key)
+        notifier.defersPermission = false
+        apply(settings.mode)
         if settings.mode == .window { showMainWindow(nil) }
     }
 
     private func apply(_ mode: AppMode) {
+        // The welcome chooses the mode, and applies it at the end.
+        guard !UserDefaults.standard.bool(forKey: Welcome.key) else { return }
         NSApp.setActivationPolicy(mode == .window ? .regular : .accessory)
         if mode == .window { mainWindow?.orderFront(nil) } else { mainWindow?.close() }
         // Changing the policy deactivates the app some time later. The mode is chosen in the settings window, so
@@ -112,4 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate: NSWindowDelegate {
     func windowDidMove(_ notification: Notification) { mainWindow?.saveFrame() }
     func windowDidResize(_ notification: Notification) { mainWindow?.saveFrame() }
+
+    func windowWillClose(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === welcomeWindow { finishWelcome() }
+    }
 }
