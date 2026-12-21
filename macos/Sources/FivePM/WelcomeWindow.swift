@@ -116,10 +116,7 @@ private struct WelcomeView: View {
                 ModePicker(mode: $settings.mode, target: settings.target)
             }
         case .notifications:
-            page(
-                "Notifications",
-                restore.found == nil ? "Both are off unless you turn them on." : "As in iCloud. Change them if you like."
-            ) {
+            page("Notifications", "Both are off unless you turn them on, and just for this Mac.") {
                 card {
                     row("Notify at \(settings.target.label)") {
                         Toggle("Notify at \(settings.target.label)", isOn: $settings.notifiesAtTarget).labelsHidden()

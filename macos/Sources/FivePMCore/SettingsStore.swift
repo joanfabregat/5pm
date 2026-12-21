@@ -89,6 +89,7 @@ public final class SettingsStore: ObservableObject {
     @Published public var workingDays: Set<Int> {
         didSet { defaults.set(workingDays.sorted(), forKey: "workingDays") }
     }
+    /// This device's own, like `warningMinutes`: iCloud and the Watch don't pass them on.
     @Published public var notifiesAtTarget: Bool {
         didSet { defaults.set(notifiesAtTarget, forKey: "notifiesAtTarget") }
     }
@@ -133,8 +134,7 @@ public final class SettingsStore: ObservableObject {
         if TargetTime.choices.contains(dayStart) { self.dayStart = dayStart }
         countsOvertime = settings.countsOvertime
         if settings.workingDays.allSatisfy({ 1...7 ~= $0 }) { workingDays = Set(settings.workingDays) }
-        notifiesAtTarget = settings.notifiesAtTarget
-        if settings.warningMinutes >= 0, settings.warningMinutes <= 24 * 60 { warningMinutes = settings.warningMinutes }
+        // The notifications stay as they are: each device keeps its own.
         menuBarIcon = MenuBarIcon(rawValue: settings.menuBarIcon) ?? menuBarIcon
         menuBarTime = MenuBarTime(rawValue: settings.menuBarTime) ?? menuBarTime
         // The icon and the time can't both be hidden.

@@ -171,7 +171,7 @@ private struct NotificationSettings: View {
                     }
                 }
             } footer: {
-                Text("Notifications arrive even when 5pm is closed.")
+                Text("These notifications only go off on this Mac, even when 5pm is closed.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }

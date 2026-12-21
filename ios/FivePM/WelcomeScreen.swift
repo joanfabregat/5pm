@@ -118,10 +118,7 @@ struct WelcomeScreen: View {
                     .padding(.top, 8)
             }
         case .extras:
-            page("Outside the app", restore.found == nil
-                ? "Both are optional, and off unless you turn them on."
-                : "Notifications as in iCloud. The Live Activity is just for this \(Device.name).")
-            {
+            page("Outside the app", "Both are off unless you turn them on, and just for this \(Device.name).") {
                 card {
                     Toggle(isOn: $settings.notifiesAtTarget) {
                         label("Notify at \(settings.target.label)", "When your day is over")
