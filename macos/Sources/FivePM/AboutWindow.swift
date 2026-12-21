@@ -22,7 +22,7 @@ struct AboutView: View {
                 .frame(width: 112, height: 112)
                 .accessibilityHidden(true)
             Text("5pm").font(.title.bold())
-            Text("Version \(Bundle.main.shortVersion)")
+            Text("Version \(Bundle.main.versionAndBuild)")
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
             Text("A minimalist countdown to the end of your workday.").padding(.top, 8)

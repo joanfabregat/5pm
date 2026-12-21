@@ -121,7 +121,7 @@ struct SettingsScreen: View {
 
     private var about: some View {
         Section {
-            LabeledContent("Version", value: Bundle.main.shortVersion)
+            LabeledContent("Version", value: Bundle.main.versionAndBuild)
             Link("5pm.joanfabregat.com", destination: URL(string: "https://5pm.joanfabregat.com")!)
             Link(
                 "Privacy policy",
@@ -171,8 +171,4 @@ private struct Acknowledgements: View {
         .navigationTitle("Acknowledgements")
         .navigationBarTitleDisplayMode(.inline)
     }
-}
-
-extension Bundle {
-    var shortVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0" }
 }

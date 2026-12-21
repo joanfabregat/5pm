@@ -177,7 +177,3 @@ private struct NotificationSettings: View {
         }
     }
 }
-
-extension Bundle {
-    var shortVersion: String { object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0" }
-}

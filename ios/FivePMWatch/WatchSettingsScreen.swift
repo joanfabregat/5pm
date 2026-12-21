@@ -25,6 +25,12 @@ struct WatchSettingsScreen: View {
                 .tint(.accentColor)
                 if settings.syncsWithICloud { SyncStatus(cloud: cloud) }
             }
+            // At the very end, out of the way.
+            Text("5pm \(Bundle.main.versionAndBuild)")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
         }
         .navigationTitle("Settings")
     }
