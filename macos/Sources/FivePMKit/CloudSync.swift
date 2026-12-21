@@ -9,7 +9,9 @@ import Security
 public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// What went wrong, in words for the user.
     @Published public private(set) var problem: String?
-    /// When this device last reached iCloud: it fetched the other devices' changes, or iCloud saved its own.
+    /// When this device was last in step with iCloud: it fetched the other devices' changes with nothing of its own
+    /// left to send, or iCloud saved its own. Not while iCloud refuses a change, so that "Last synced just now"
+    /// never sits under "iCloud sync failed".
     @Published public private(set) var lastSynced: Date?
     /// Whether a sync that the user asked for is under way.
     @Published public private(set) var isSyncing = false
@@ -66,6 +68,11 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         get { defaults.bool(forKey: "cloudJoinsByDate") }
         set { defaults.set(newValue, forKey: "cloudJoinsByDate") }
     }
+
+    /// Whether the record carries this device's name. Turned off until the next launch when iCloud refuses the
+    /// record, as it does when the field is missing from the production schema: the name is only for the welcome,
+    /// and the settings matter more.
+    private var sendsDeviceName = true
 
     public init(settings: SettingsStore) {
         self.settings = settings
@@ -146,8 +153,13 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
     /// A fetch got through, so a connection problem is over. A change that iCloud refused is sent again, and its
     /// problem stays on show until it is saved.
     private func fetched() {
-        reached()
-        if hasUnsentChange { send() } else { problem = nil }
+        if hasUnsentChange {
+            send()
+            return
+        }
+        problem = nil
+        // A change still waiting may yet be refused: its save says when this device is in step.
+        if engine?.state.pendingRecordZoneChanges.isEmpty ?? true { reached() }
     }
 
     private func update(_ isOn: Bool) {
@@ -274,6 +286,12 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
                     send()
                 case .userDeletedZone:
                     turnOff("Sync was turned off, because its data was deleted from iCloud.")
+                // A schema without the device's name refuses the record ("Cannot create or modify field 'device'
+                // … in production schema"): send it once more without the name. A second refusal is reported.
+                case .serverRejectedRequest where sendsDeviceName, .invalidArguments where sendsDeviceName:
+                    sendsDeviceName = false
+                    hasUnsentChange = true
+                    send()
                 default:
                     hasUnsentChange = true
                     report(failed.error)
@@ -315,8 +333,9 @@ public final class CloudSync: ObservableObject, CKSyncEngineDelegate {
         // Encrypted: not even Apple can read them.
         record.encryptedValues["settings"] = String(decoding: try! JSONEncoder().encode(settings.synced), as: UTF8.self)
         record.encryptedValues["changedAt"] = settings.syncedChangedAt
-        // For the welcome of a new device: "From your Mac".
-        record.encryptedValues["device"] = Device.name
+        // For the welcome of a new device: "From your Mac". Left out, not cleared, when iCloud refused it: clearing
+        // would touch the field too.
+        if sendsDeviceName { record.encryptedValues["device"] = Device.name }
         return await CKSyncEngine.RecordZoneChangeBatch(pendingChanges: pending) { _ in record }
     }
 
