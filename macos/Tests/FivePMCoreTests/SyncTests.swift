@@ -39,7 +39,30 @@ private let early = Date(timeIntervalSince1970: 1_000), late = Date(timeInterval
     settings.apply(remote, changedAt: late)
     try await Task.sleep(for: .milliseconds(50))
     #expect(changes == 1 && settings.syncedChangedAt == late)
-    #expect(settings.warningMinutes == 15 && settings.menuBarIcon == .sun)
+    // Each device keeps its own notifications.
+    #expect(settings.warningMinutes == 0 && settings.menuBarIcon == .sun)
+    withExtendedLifetime(watch) {}
+}
+
+@MainActor @Test func keepsNotificationsOnEachDevice() async throws {
+    let settings = store()
+    var changes = 0
+    let watch = settings.syncedChanges.sink { changes += 1 }
+    settings.notifiesAtTarget = true
+    settings.warningMinutes = 30
+    try await Task.sleep(for: .milliseconds(50))
+    #expect(changes == 0 && settings.syncedChangedAt == .distantPast)
+
+    var remote = settings.synced
+    remote.notifiesAtTarget = false
+    remote.warningMinutes = 0
+    #expect(remote == settings.synced)
+    remote.targetHour = 18
+    settings.apply(remote, changedAt: late)
+    #expect(settings.target == TargetTime(hour: 18))
+    #expect(settings.notifiesAtTarget && settings.warningMinutes == 30)
+    // Older versions still find them.
+    #expect(try JSONDecoder().decode(SyncedSettings.self, from: JSONEncoder().encode(settings.synced)).warningMinutes == 30)
     withExtendedLifetime(watch) {}
 }
 

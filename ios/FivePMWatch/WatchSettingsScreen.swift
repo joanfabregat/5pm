@@ -48,6 +48,8 @@ struct WatchSettingsScreen: View {
                 Text("Your iPhone sends them.")
             } else if notifier.permission == .denied, !settings.reminders.isEmpty {
                 Text("Not allowed. Turn on notifications for 5pm in Settings.")
+            } else {
+                Text("Only on this Apple Watch.")
             }
         }
     }

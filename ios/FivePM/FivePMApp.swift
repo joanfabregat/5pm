@@ -56,9 +56,13 @@ final class AppModel: NSObject, ObservableObject, UIApplicationDelegate {
         notifier.start()
         cloud.start()
         liveActivities.start()
-        // The first value comes before the system has been asked.
+        // The first value comes before the system has been asked. The Watch sends its own notifications when this
+        // iPhone has none on: each device keeps its own.
         notifier.$permission.dropFirst()
-            .sink { [watchLink] in watchLink.phoneNotifies = $0 == .allowed }
+            .combineLatest(settings.objectWillChange.prepend(()).receive(on: DispatchQueue.main))
+            .sink { [watchLink, settings] permission, _ in
+                watchLink.phoneNotifies = permission == .allowed && !settings.reminders.isEmpty
+            }
             .store(in: &subscriptions)
         watchLink.start()
         settings.reloadWidgetsOnChange().store(in: &subscriptions)

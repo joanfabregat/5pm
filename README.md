@@ -20,10 +20,10 @@
 - **Five widgets:** Sunset, Sun Path, Timer Dial, Hour Dots and a plain Countdown.
 - **Menu bar timer your way:** choose the icon and the time format, or only show an icon that follows your day. It can turn orange in the last hour.
 - **Overtime:** after the target, the timer goes negative until midnight. Or let it start counting to tomorrow.
-- **Notifications:** at the target, and 5 to 60 minutes before.
+- **Notifications:** at the target, and 5 to 60 minutes before. Each device has its own, so they go off only where you want them.
 - **Any target:** every quarter hour of the day, in 12-hour or 24-hour time like the rest of your Mac. Type it or use the arrow keys.
 - **Working days:** pick the days that count. On the others, the menu bar timer dims and notifications stay quiet.
-- **iCloud sync:** your times, working days and notifications follow you between your Macs, iPhone and iPad. Macs share their menu bar settings too.
+- **iCloud sync:** your times and working days follow you between your Macs, iPhone and iPad. Macs share their menu bar settings too.
 - **A short welcome:** the first time 5pm opens, it asks for your workday, the window or the menu bar, and notifications. If your settings are already in iCloud, it offers them, ready to use.
 
 <div align="center">
@@ -51,7 +51,7 @@
 
 - **Works on its own:** set your hours, working days and overtime on the Watch, with or without 5pm on your iPhone. When both have it, they keep each other up to date.
 - **Complications:** a countdown with a bar, the sun path and a timer dial.
-- **Notifications:** at the target, and 5 to 60 minutes before. If your iPhone already sends them, the Watch app stays quiet.
+- **Notifications:** at the target, and 5 to 60 minutes before, set on the Watch itself. If your iPhone already sends them, the Watch app stays quiet.
 - **The same look:** both designs and the five color themes, chosen on the Watch.
 - **A welcome of its own:** without 5pm on your iPhone, the Watch asks for your hours, days, look and notifications, or offers your settings from iCloud. With 5pm on your iPhone, it takes the iPhone's settings and skips it.
 

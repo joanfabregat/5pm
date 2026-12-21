@@ -105,7 +105,7 @@ struct SettingsScreen: View {
         } header: {
             Text("Notifications")
         } footer: {
-            Text("Notifications arrive even when 5pm is closed.")
+            Text("These notifications only go off on this \(Device.name), even when 5pm is closed.")
         }
     }
 

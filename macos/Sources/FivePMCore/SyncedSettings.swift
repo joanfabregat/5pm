@@ -7,6 +7,9 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
     public var countsOvertime: Bool
     /// Weekdays from 1, Sunday, to 7, Saturday.
     public var workingDays: [Int]
+    /// Each device keeps its own notifications, so that they don't go off on every device at once. They still travel
+    /// because older versions of 5pm can't read the settings without them, but they never count as a change and are
+    /// never applied.
     public var notifiesAtTarget: Bool
     public var warningMinutes: Int
     public var menuBarIcon: String
@@ -63,6 +66,14 @@ public struct SyncedSettings: Codable, Equatable, Sendable {
         try c.encode(menuBarIcon, forKey: .menuBarIcon)
         try c.encode(menuBarTime, forKey: .menuBarTime)
         try c.encode(menuBarColors, forKey: .menuBarColors)
+    }
+
+    /// Equal when they agree on all that syncs: the notifications stay on each device.
+    public static func == (a: SyncedSettings, b: SyncedSettings) -> Bool {
+        (a.targetHour, a.targetMinute, a.dayStartHour, a.dayStartMinute, a.countsOvertime)
+            == (b.targetHour, b.targetMinute, b.dayStartHour, b.dayStartMinute, b.countsOvertime)
+            && a.workingDays == b.workingDays
+            && (a.menuBarIcon, a.menuBarTime, a.menuBarColors) == (b.menuBarIcon, b.menuBarTime, b.menuBarColors)
     }
 
     /// What to do with the settings found in iCloud.
