@@ -102,7 +102,7 @@ public struct WeekStrip: View {
     let today: Int
     let colors: SkyColors
     let scale: CGFloat
-    private let calendar = Calendar.current
+    private var calendar: Calendar { .forWeek }
 
     public init(workingDays: Set<Int>, today: Int, scale: CGFloat = 1, colors: SkyColors = .standard) {
         (self.workingDays, self.today, self.scale, self.colors) = (workingDays, today, scale, colors)
