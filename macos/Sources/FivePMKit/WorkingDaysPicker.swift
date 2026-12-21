@@ -5,7 +5,7 @@ import SwiftUI
 public struct WorkingDaysPicker: View {
     @Binding var days: Set<Int>
     let size: CGFloat
-    private let calendar = Calendar.current
+    private var calendar: Calendar { .forWeek }
 
     public init(days: Binding<Set<Int>>, size: CGFloat = 22) {
         _days = days

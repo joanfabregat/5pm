@@ -12,6 +12,7 @@ final class WatchLink: NSObject {
     /// What the other side already has.
     private var lastSent: SyncedSettings?
     private nonisolated static let phoneNotifiesKey = "phoneNotifies"
+    private nonisolated static let firstWeekdayKey = "firstWeekday"
     /// Called after each message, once its settings are in.
     var onReceive: () -> Void = {}
     #if os(iOS)
@@ -67,6 +68,8 @@ final class WatchLink: NSObject {
         var message: [String: Any] = ["settings": data, "changedAt": settings.syncedChangedAt, "sentAt": Date.now]
         #if os(iOS)
         message[Self.phoneNotifiesKey] = phoneNotifies
+        // watchOS doesn't get the iPhone's First Day of Week setting.
+        message[Self.firstWeekdayKey] = Calendar.current.firstWeekday
         #endif
         // Waits for the other side, which gets only the newest one.
         guard (try? session.updateApplicationContext(message)) != nil else { return }
@@ -108,6 +111,9 @@ final class WatchLink: NSObject {
         #if os(watchOS)
         if let phoneNotifies = message[Self.phoneNotifiesKey] as? Bool {
             UserDefaults.standard.set(phoneNotifies, forKey: Self.phoneNotifiesKey)
+        }
+        if let first = message[Self.firstWeekdayKey] as? Int {
+            UserDefaults.standard.set(first, forKey: Calendar.phoneFirstWeekdayKey)
         }
         #endif
         Task { @MainActor in

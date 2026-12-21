@@ -82,7 +82,7 @@ struct WatchWelcome: View {
             if let saved = restore.found {
                 title("Welcome back")
                 Text("\(settings.dayStart.label) – \(settings.target.label)")
-                Text(Calendar.current.summary(ofWorkingDays: settings.workingDays))
+                Text(Calendar.forWeek.summary(ofWorkingDays: settings.workingDays))
                 Label(saved.source, systemImage: "icloud").font(.footnote)
             } else {
                 title("Welcome to 5pm")
