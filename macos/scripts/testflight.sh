@@ -3,6 +3,7 @@
 # it waits for the build, sets its "What to Test" note, adds it to every external group and sends it to Beta App
 # Review. The internal group gets each build by itself. Nothing is ever submitted for App Store review here.
 #   VERSION=2.0.0 BUILD=97 [PLATFORM=IOS] scripts/testflight.sh
+#   VERSION=2.0.0 BUILD=97 [PLATFORM=IOS] scripts/testflight.sh --uploaded   Succeeds only if Apple has the build.
 # Environment:
 #   ASC_KEY, ASC_KEY_ID, ASC_ISSUER_ID   App Store Connect API key (a file path and two IDs).
 #   WHAT_TO_TEST                          The note's file, Resources/WhatToTest.txt by default.
@@ -50,6 +51,13 @@ api() {
     printf '%s\n' "$response"
 }
 
+# --uploaded only answers whether Apple already has this build, so that a second run skips the upload.
+if [[ "${1:-}" == --uploaded ]]; then
+    found="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5Bversion%5D=$BUILD&filter%5BpreReleaseVersion.version%5D=$VERSION&filter%5BpreReleaseVersion.platform%5D=$PLATFORM&fields%5Bbuilds%5D=processingState")"
+    [[ "$(jq '.data | length' <<<"$found")" -gt 0 ]]
+    exit
+fi
+
 # Apple processes an upload for a few minutes before it can be tested.
 # A failed request must not end the wait, unless they keep failing.
 build="" failures=0
@@ -83,11 +91,19 @@ else
 fi
 echo "Set the What to Test note"
 
+# Apple can refuse a build with a 404 for a little while after processing it, so each group is tried again.
 api GET "/betaGroups?filter%5Bapp%5D=$APP_ID&filter%5BisInternalGroup%5D=false&fields%5BbetaGroups%5D=name&limit=200" \
     | jq -r '.data[] | "\(.id) \(.attributes.name)"' | while read -r group name; do
-        api POST "/betaGroups/$group/relationships/builds" \
-            "$(jq -n --arg build "$build" '{data: [{type: "builds", id: $build}]}')" >/dev/null
-        echo "Added the build to $name"
+        for try in $(seq 10); do
+            if response="$(api POST "/betaGroups/$group/relationships/builds" \
+                "$(jq -n --arg build "$build" '{data: [{type: "builds", id: $build}]}')" 2>&1)"; then
+                echo "Added the build to $name"
+                break
+            fi
+            [[ $try -lt 10 ]] || { echo "Could not add the build to $name: $response" >&2; exit 1; }
+            echo "Could not add the build to $name yet, trying again: $response"
+            sleep 30
+        done
     done
 
 # Apple reviews one build of a version at a time, and usually lets later builds of the same version through at

@@ -36,7 +36,6 @@ jobs:
     timeout-minutes: 100
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      ONLY_SEND: ${{ inputs.build != '' }}
       PLATFORM: ${{ matrix.platform }}
     steps:
       - name: Checkout
@@ -58,6 +57,25 @@ jobs:
           echo "VERSION=${version%%-*}" >>"$GITHUB_ENV"
           echo "BUILD=$build" >>"$GITHUB_ENV"
           echo "Version ${version%%-*}, build $build"
+
+      # Apple refuses a build number twice, so a second run on the same commit only finishes giving the build to
+      # the testers. Each platform is checked by itself. The key is removed again before anything is built.
+      - name: See whether Apple already has the build
+        env:
+          INPUT_BUILD: ${{ inputs.build }}
+          ASC_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          export ASC_KEY="$RUNNER_TEMP/asc-check.p8"
+          trap 'rm -f "$ASC_KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" >"$ASC_KEY"
+          only_send=false
+          if [[ -n "$INPUT_BUILD" ]] || macos/scripts/testflight.sh --uploaded; then
+            only_send=true
+            echo "Only sending build $BUILD to the testers"
+          fi
+          echo "ONLY_SEND=$only_send" >>"$GITHUB_ENV"
 
       # One file holds the key and both certificates: Apple Distribution signs the app, and Mac Installer
       # Distribution the package.

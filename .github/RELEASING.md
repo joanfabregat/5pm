@@ -4,7 +4,7 @@
 
 Push a signed version tag, such as `v2.0.0`. GitHub Actions builds both apps, signs them with the App Store certificates and sends them to App Store Connect, where they become TestFlight builds. They appear there as the plain version, such as 2.0.0, with the number of commits as their build: a tag such as `v2.0.0-beta.1` gives TestFlight builds of 2.0.0 too. Nothing is submitted for App Store review automatically: that is done by hand in App Store Connect.
 
-The TestFlight workflow can also be started by hand from the Actions tab. Apple refuses a build number twice, so a tag on the same commit as such a run fails to upload. If a build uploaded but did not reach the testers, start the workflow by hand with its version and build number: it then skips the build and only sends that build to the testers.
+The TestFlight workflow can also be started by hand from the Actions tab. Apple refuses a build number twice, so a second run on the same commit skips the build and upload on each platform whose build App Store Connect already has, and only sends that build to the testers. If a build uploaded but did not reach the testers, re-run the failed job, or start the workflow by hand with its version and build number. App Store Connect can take 15 minutes to list a build after its upload: a re-run before that uploads again, and fails. A re-run uses the workflow from its tag, so a fix to the workflow only reaches later tags.
 
 ## iCloud schema
 
