@@ -25,6 +25,6 @@ The workflow has one job per platform, and runs one step per script.
 - **iPhone and iPad:** `ios/scripts/archive.sh` archives the app with Xcode and signs it with the profiles in `ios/Profiles`: one for the app, one for its widgets, and the same two for the Watch. Builds from Xcode sign themselves with the development team.
 - **Both:**
   - each platform's `upload.sh` sends the app to App Store Connect;
-  - `macos/scripts/testflight.sh` waits for Apple to process the build, adds it to the external TestFlight groups and submits it to Beta App Review.
+  - `macos/scripts/testflight.sh` waits for Apple to process the build, adds it to the external TestFlight groups and submits it to Beta App Review. Apple reviews one build of each version at a time, so it first expires any older build of the same version and platform that is still waiting for review, or in review: that withdraws the review, and its testers get the new build instead.
 
 The certificates live in the repository's secrets. The Apple Distribution certificate signs both apps. `macos/scripts/store-certificates.sh` makes new ones when they expire.
