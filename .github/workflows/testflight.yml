@@ -1,12 +1,14 @@
 name: TestFlight
 
 # Sends each version tag to App Store Connect, as TestFlight builds for the Mac and for iPhone and iPad: the App
-# Store is the only way 5pm ships, as one app for both. Each platform has its own job.
+# Store is the only way 5pm ships, as one app for both. Each platform has its own jobs, so that one can fail without
+# the other.
+# The tests run at the same time as the builds, and nothing is uploaded until they have passed.
 # Once Apple has processed it, the build goes to the external groups, such as the public beta, through Beta App
 # Review. The note testers see is macos/Resources/WhatToTest.txt.
 # Nothing is submitted for App Store review: that stays a decision made by hand in App Store Connect.
 # It can also be started by hand: to try it out, or with a build number to send a build already in App Store
-# Connect to the testers again, without building anything.
+# Connect to the testers again, without testing or building anything.
 on:
   push:
     tags:
@@ -25,44 +27,62 @@ permissions:
 
 concurrency: testflight
 
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
 jobs:
-  testflight:
-    name: Build and send to TestFlight (${{ matrix.platform }})
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [MAC_OS, IOS]
+  # On a Mac of its own. The builds look for this job by its name before they upload.
+  test:
+    if: inputs.build == ''
     runs-on: xcode-27
-    timeout-minutes: 100
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      PLATFORM: ${{ matrix.platform }}
+    timeout-minutes: 30
     steps:
       - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test
+        run: macos/scripts/test.sh
+
+  mac:
+    name: Build and upload (Mac)
+    if: inputs.build == ''
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions: &build-permissions
+      contents: read
+      actions: read # To see whether the tests passed.
+    outputs: &build-outputs
+      version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
+    env:
+      PLATFORM: MAC_OS
+    steps:
+      - &checkout
+        name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # The build number is the number of commits.
 
       # The App Store takes plain versions: a beta of 2.0.0 is 2.0.0 there, told apart from the others by its
       # build number.
-      - name: Work out the version
+      - &version
+        name: Work out the version
+        id: version
         env:
           INPUT_VERSION: ${{ inputs.version }}
-          INPUT_BUILD: ${{ inputs.build }}
         run: |
           version="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Not a version: $version" >&2; exit 1; }
-          build="${INPUT_BUILD:-$(git rev-list --count HEAD)}"
-          [[ "$build" =~ ^[0-9]+$ ]] || { echo "Not a build number: $build" >&2; exit 1; }
-          echo "VERSION=${version%%-*}" >>"$GITHUB_ENV"
-          echo "BUILD=$build" >>"$GITHUB_ENV"
+          build="$(git rev-list --count HEAD)"
+          printf '%s\n' "VERSION=${version%%-*}" "BUILD=$build" >>"$GITHUB_ENV"
+          printf '%s\n' "version=${version%%-*}" "build=$build" >>"$GITHUB_OUTPUT"
           echo "Version ${version%%-*}, build $build"
 
       # Apple refuses a build number twice, so a second run on the same commit only finishes giving the build to
       # the testers. Each platform is checked by itself. The key is removed again before anything is built.
-      - name: See whether Apple already has the build
+      - &uploaded
+        name: See whether Apple already has the build
         env:
-          INPUT_BUILD: ${{ inputs.build }}
           ASC_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
           ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
@@ -71,7 +91,7 @@ jobs:
           trap 'rm -f "$ASC_KEY"' EXIT
           printf '%s\n' "$ASC_KEY_P8" >"$ASC_KEY"
           only_send=false
-          if [[ -n "$INPUT_BUILD" ]] || macos/scripts/testflight.sh --uploaded; then
+          if macos/scripts/testflight.sh --uploaded; then
             only_send=true
             echo "Only sending build $BUILD to the testers"
           fi
@@ -79,7 +99,8 @@ jobs:
 
       # One file holds the key and both certificates: Apple Distribution signs the app, and Mac Installer
       # Distribution the package.
-      - name: Import the certificates
+      - &certificates
+        name: Import the certificates
         if: env.ONLY_SEND != 'true'
         env:
           P12: ${{ secrets.APP_STORE_P12 }}
@@ -99,24 +120,25 @@ jobs:
           security find-identity -v "$keychain"
 
       - name: Build the app
-        if: env.ONLY_SEND != 'true' && matrix.platform == 'MAC_OS'
+        if: env.ONLY_SEND != 'true'
         env:
           SIGN_IDENTITY: Apple Distribution
         run: macos/scripts/bundle.sh
 
       - name: Package it
-        if: env.ONLY_SEND != 'true' && matrix.platform == 'MAC_OS'
+        if: env.ONLY_SEND != 'true'
         run: macos/scripts/package.sh
 
-      - name: Install XcodeGen
-        if: env.ONLY_SEND != 'true' && matrix.platform == 'IOS'
-        run: brew install xcodegen
+      - &wait
+        name: Wait for the tests to pass
+        if: env.ONLY_SEND != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: macos/scripts/wait-for-job.sh test
 
-      - name: Archive the iPhone and iPad app
-        if: env.ONLY_SEND != 'true' && matrix.platform == 'IOS'
-        run: ios/scripts/archive.sh
-
-      - name: Prepare the App Store Connect key
+      - &key
+        name: Prepare the App Store Connect key
+        if: env.ONLY_SEND != 'true'
         env:
           ASC_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
@@ -125,19 +147,94 @@ jobs:
 
       - name: Upload to App Store Connect
         if: env.ONLY_SEND != 'true'
-        env:
+        env: &key-ids
           ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: ${{ matrix.platform == 'IOS' && 'ios' || 'macos' }}/scripts/upload.sh
+        run: macos/scripts/upload.sh
 
-      - name: Send to the testers
-        env:
-          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: macos/scripts/testflight.sh
-
-      - name: Remove the key and certificates
+      - &cleanup
+        name: Remove the key and certificates
         if: always()
         run: |
           rm -f "$RUNNER_TEMP/asc.p8"
           security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+
+  ios:
+    name: Build and upload (iPhone and iPad)
+    if: inputs.build == ''
+    runs-on: xcode-27
+    timeout-minutes: 60
+    permissions: *build-permissions
+    outputs: *build-outputs
+    env:
+      PLATFORM: IOS
+    steps:
+      - *checkout
+      - *version
+      - *uploaded
+      - *certificates
+
+      - name: Install XcodeGen
+        if: env.ONLY_SEND != 'true'
+        run: brew install xcodegen
+
+      - name: Archive the iPhone and iPad app
+        if: env.ONLY_SEND != 'true'
+        run: ios/scripts/archive.sh
+
+      - *wait
+      - *key
+
+      - name: Upload to App Store Connect
+        if: env.ONLY_SEND != 'true'
+        env: *key-ids
+        run: ios/scripts/upload.sh
+
+      - *cleanup
+
+  # Waits for Apple to process the build, then gives it to the testers. On Linux, because that can take long and few
+  # Macs run at once. If only this fails, run just this job again: it uploads nothing.
+  # It follows a build job that succeeded. Only a run by hand with a build number has none, and starts here.
+  mac-testers:
+    name: Send to the testers (Mac)
+    needs: mac
+    if: ${{ !cancelled() && (needs.mac.result == 'success' || (needs.mac.result == 'skipped' && inputs.build != '')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PLATFORM: MAC_OS
+      VERSION: ${{ needs.mac.outputs.version || inputs.version }}
+      BUILD: ${{ needs.mac.outputs.build || inputs.build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - &send
+        name: Send to the testers
+        env:
+          ASC_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "Not a version: $VERSION" >&2; exit 1; }
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "Not a build number: $BUILD" >&2; exit 1; }
+          export ASC_KEY="$RUNNER_TEMP/asc.p8"
+          trap 'rm -f "$ASC_KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" >"$ASC_KEY"
+          VERSION="${VERSION%%-*}" macos/scripts/testflight.sh
+
+  ios-testers:
+    name: Send to the testers (iPhone and iPad)
+    needs: ios
+    if: ${{ !cancelled() && (needs.ios.result == 'success' || (needs.ios.result == 'skipped' && inputs.build != '')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PLATFORM: IOS
+      VERSION: ${{ needs.ios.outputs.version || inputs.version }}
+      BUILD: ${{ needs.ios.outputs.build || inputs.build }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - *send
