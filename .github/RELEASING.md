@@ -6,6 +6,17 @@ Push a signed version tag, such as `v2.0.0`. GitHub Actions builds both apps, si
 
 The TestFlight workflow can also be started by hand from the Actions tab. Apple refuses a build number twice, so a tag on the same commit as such a run fails to upload. If a build uploaded but did not reach the testers, start the workflow by hand with its version and build number: it then skips the build and only sends that build to the testers.
 
+## iCloud schema
+
+TestFlight and App Store builds use CloudKit's Production environment, where iCloud refuses any record field it doesn't know. Builds from Xcode use Development, which creates a new field the first time it is saved. A release that saves a new field to iCloud therefore needs it in Production first, or its saves fail with "Cannot create or modify field … in production schema", as in #32.
+
+Before tagging such a release, in the [CloudKit Console](https://icloud.developer.apple.com) open CloudKit Database, container `iCloud.com.joanfabregat.5pm`:
+
+1. If a build from Xcode hasn't saved the field yet, add it under Record Types, in Development, with the type the code uses (the settings record's fields are encrypted: `encryptedValues` means Encrypted String, Encrypted Timestamp…), and save.
+2. Click Deploy Schema Changes, check that it lists only the new fields, and deploy.
+
+A field deployed to Production can't be removed or renamed later.
+
 ## Signing
 
 The workflow has one job per platform, and runs one step per script.
