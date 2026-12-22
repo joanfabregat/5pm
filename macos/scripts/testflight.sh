@@ -3,6 +3,7 @@
 # it waits for the build, sets its "What to Test" note, adds it to every external group and sends it to Beta App
 # Review. The internal group gets each build by itself. Nothing is ever submitted for App Store review here.
 #   VERSION=2.0.0 BUILD=97 [PLATFORM=IOS] scripts/testflight.sh
+#   VERSION=2.0.0 BUILD=97 [PLATFORM=IOS] scripts/testflight.sh --uploaded   Succeeds only if Apple has the build.
 # Environment:
 #   ASC_KEY, ASC_KEY_ID, ASC_ISSUER_ID   App Store Connect API key (a file path and two IDs).
 #   WHAT_TO_TEST                          The note's file, Resources/WhatToTest.txt by default.
@@ -50,6 +51,13 @@ api() {
     printf '%s\n' "$response"
 }
 
+# --uploaded only answers whether Apple already has this build, so that a second run skips the upload.
+if [[ "${1:-}" == --uploaded ]]; then
+    found="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5Bversion%5D=$BUILD&filter%5BpreReleaseVersion.version%5D=$VERSION&filter%5BpreReleaseVersion.platform%5D=$PLATFORM&fields%5Bbuilds%5D=processingState")"
+    [[ "$(jq '.data | length' <<<"$found")" -gt 0 ]]
+    exit
+fi
+
 # Apple processes an upload for a few minutes before it can be tested.
 # A failed request must not end the wait, unless they keep failing.
 build="" failures=0
@@ -83,15 +91,40 @@ else
 fi
 echo "Set the What to Test note"
 
+# Apple can refuse a build with a 404 for a little while after processing it, so each group is tried again.
 api GET "/betaGroups?filter%5Bapp%5D=$APP_ID&filter%5BisInternalGroup%5D=false&fields%5BbetaGroups%5D=name&limit=200" \
     | jq -r '.data[] | "\(.id) \(.attributes.name)"' | while read -r group name; do
-        api POST "/betaGroups/$group/relationships/builds" \
-            "$(jq -n --arg build "$build" '{data: [{type: "builds", id: $build}]}')" >/dev/null
-        echo "Added the build to $name"
+        for try in $(seq 10); do
+            if response="$(api POST "/betaGroups/$group/relationships/builds" \
+                "$(jq -n --arg build "$build" '{data: [{type: "builds", id: $build}]}')" 2>&1)"; then
+                echo "Added the build to $name"
+                break
+            fi
+            [[ $try -lt 10 ]] || { echo "Could not add the build to $name: $response" >&2; exit 1; }
+            echo "Could not add the build to $name yet, trying again: $response"
+            sleep 30
+        done
     done
 
 # Apple reviews one build of a version at a time, and usually lets later builds of the same version through at
-# once. A refusal here leaves the build in its groups, waiting to be submitted by hand, so it only warns.
+# once. An older build of this version still waiting for review would block this one, perhaps for days, and the
+# API cannot withdraw a review. Expiring that build withdraws it, as fastlane's reject_build_waiting_for_review
+# does. Its testers get this build instead.
+older="$(api GET "/builds?filter%5Bapp%5D=$APP_ID&filter%5BpreReleaseVersion.version%5D=$VERSION&filter%5BpreReleaseVersion.platform%5D=$PLATFORM&filter%5Bexpired%5D=false&filter%5BbetaAppReviewSubmission.betaReviewState%5D=WAITING_FOR_REVIEW,IN_REVIEW&fields%5Bbuilds%5D=version&limit=50")" \
+    || { echo "::warning::Could not list the builds waiting for review"; older='{"data":[]}'; }
+# Only builds older than this one, so that a run for an older tag never withdraws a newer build.
+jq -r --arg build "$build" --argjson number "$BUILD" \
+    '.data[] | select(.id != $build and (.attributes.version | tonumber? // empty) < $number) | "\(.id) \(.attributes.version)"' \
+    <<<"$older" | while read -r id number; do
+    if api PATCH "/builds/$id" "$(jq -n --arg id "$id" \
+        '{data: {type: "builds", id: $id, attributes: {expired: true}}}')" >/dev/null; then
+        echo "Expired build $number, which was waiting for Beta App Review, to submit build $BUILD instead"
+    else
+        echo "::warning::Could not expire build $number, which waits for Beta App Review"
+    fi
+done
+
+# A refusal here leaves the build in its groups, waiting to be submitted by hand, so it only warns.
 if api POST /betaAppReviewSubmissions "$(jq -n --arg build "$build" \
     '{data: {type: "betaAppReviewSubmissions", relationships: {build: {data: {type: "builds", id: $build}}}}}')" \
     >/dev/null 2>"$scratch/review.err"; then
