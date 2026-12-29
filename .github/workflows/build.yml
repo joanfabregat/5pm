@@ -24,6 +24,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Cache SwiftPM SDK modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            macos/.build/arm64-apple-macosx/debug/ModuleCache
+          key: swift-modules-v1-${{ runner.arch }}-${{ hashFiles('.github/workflows/build.yml') }}-${{ hashFiles('macos/Package.swift', 'macos/Package.resolved') }}
+
       - name: Test
         run: macos/scripts/test.sh
 
@@ -33,7 +40,25 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      # Unsigned CI only. Xcode validates entries by compiler inputs; never restore a built app.
+      - name: Configure Xcode compilation cache
+        id: compiler
+        run: |
+          echo "build=$(xcodebuild -version | awk '/Build version/ { print $3 }')" >> "$GITHUB_OUTPUT"
+          {
+            echo 'COMPILATION_CACHE_ENABLE_CACHING = YES'
+            echo "COMPILATION_CACHE_CAS_PATH = $RUNNER_TEMP/CompilationCache.noindex"
+          } > "$RUNNER_TEMP/ci-cache.xcconfig"
+
+      - name: Cache Xcode compilation results
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/CompilationCache.noindex
+          key: ios-cas-v1-${{ runner.arch }}-${{ steps.compiler.outputs.build }}-${{ hashFiles('macos/Package.swift', 'macos/Package.resolved', 'ios/Package.resolved', 'ios/**/*.pbxproj', 'ios/project.yml') }}
+
       - name: Build the iPhone and iPad app
+        env:
+          XCODE_XCCONFIG_FILE: ${{ runner.temp }}/ci-cache.xcconfig
         working-directory: ios
         run: |
           xcodegen generate
